@@ -58,11 +58,12 @@ export function Academia({ db, notify }) {
 
   return <>
     {birthdays.length > 0 && <section className="panel bday"><strong>🎂 Cumpleaños esta semana</strong>{birthdays.map(({ p, d }) => <p key={p.id}>{p.full_name} · {d === 0 ? '¡hoy!' : `en ${d} día${d > 1 ? 's' : ''}`} · cumple {age(p.birth_date) + (d === 0 ? 0 : 1)} años {p.phone && <a className="mini" href={`https://wa.me/${phoneDigits(p.phone)}?text=${encodeURIComponent(`🎾🎂 ¡Feliz cumpleaños, ${p.full_name.split(' ')[0]}! Te desea Sebas Tennis Coach.`)}`} target="_blank" rel="noopener noreferrer">Felicitar</a>}</p>)}</section>}
-    <div className="subtabs">{['Jugadores', 'Asistencia', 'Plan semanal', 'Torneos', 'Grupos'].map(t => <button key={t} className={sub === t ? 'selected' : ''} onClick={() => { setSub(t); setSel(null); }}>{t}</button>)}</div>
+    <div className="subtabs">{['Jugadores', 'Asistencia', 'Ranking', 'Plan semanal', 'Torneos', 'Grupos'].map(t => <button key={t} className={sub === t ? 'selected' : ''} onClick={() => { setSub(t); setSel(null); }}>{t}</button>)}</div>
     {sub === 'Jugadores' && (sel
       ? <Ficha db={db} notify={notify} player={sel} groups={groups} accounts={accounts} groupName={groupName} back={() => { setSel(null); loadBase(); }} />
       : <Jugadores players={players} groups={groups} groupName={groupName} open={setSel} db={db} notify={notify} reload={loadBase} />)}
     {sub === 'Asistencia' && <Asistencia db={db} notify={notify} players={players} groups={groups} />}
+    {sub === 'Ranking' && <Ranking db={db} players={players} groups={groups} open={p => { setSel(p); setSub('Jugadores'); }} />}
     {sub === 'Plan semanal' && <Plan db={db} notify={notify} groups={groups} groupName={groupName} />}
     {sub === 'Torneos' && <Torneos db={db} notify={notify} players={players} />}
     {sub === 'Grupos' && <Grupos db={db} notify={notify} groups={groups} players={players} reload={loadBase} />}
@@ -196,6 +197,34 @@ function Asistencia({ db, notify, players, groups }) {
     {list.length ? <>{list.map(p => <label key={p.id} className="check"><input type="checkbox" checked={!!marks[p.id]} onChange={e => setMarks({ ...marks, [p.id]: e.target.checked })} />{p.full_name}</label>)}
       <div className="actions"><button className="outline" onClick={() => setMarks(Object.fromEntries(list.map(p => [p.id, true])))}>Marcar todos</button><button className="primary" onClick={save}>Guardar lista</button></div></>
       : <p>No hay jugadores en este grupo.</p>}
+  </section>;
+}
+
+// Clasificación por grupo: promedio de la última evaluación técnica y física (/100) y % de asistencia.
+function Ranking({ db, players, groups, open }) {
+  const [g, setG] = useState(''), [evals, setEvals] = useState(null), [att, setAtt] = useState([]);
+  useEffect(() => {
+    const ids = players.map(p => p.id);
+    if (!ids.length) { setEvals([]); return; }
+    Promise.all([
+      db.from('academy_evaluations').select('player_id,kind,eval_date,scores').in('player_id', ids).order('eval_date', { ascending: false }),
+      db.from('academy_attendance').select('player_id,present').in('player_id', ids),
+    ]).then(([e, a]) => { setEvals(e.data || []); setAtt(a.data || []); });
+  }, [players.length]);
+  if (evals === null) return <section className="panel"><p>Calculando ranking…</p></section>;
+  const rows = players.filter(p => !g || String(p.group_id) === g).map(p => {
+    const t = evals.find(x => x.player_id === p.id && x.kind === 'tecnica'), f = evals.find(x => x.player_id === p.id && x.kind === 'fisica');
+    const parts = [t && score100(t.scores), f && score100(f.scores)].filter(x => x !== undefined && x !== null && x !== false);
+    const a = att.filter(x => x.player_id === p.id), pct = a.length ? Math.round(a.filter(x => x.present).length / a.length * 100) : null;
+    return { p, tec: t ? score100(t.scores) : null, fis: f ? score100(f.scores) : null, pct, total: parts.length ? Math.round(parts.reduce((x, y) => x + y, 0) / parts.length) : null };
+  }).sort((a, b) => (b.total ?? -1) - (a.total ?? -1) || (b.pct ?? -1) - (a.pct ?? -1));
+  const medal = i => ['🥇', '🥈', '🥉'][i] || `${i + 1}.`;
+  return <section className="panel">
+    <div className="rowhead"><h2>Ranking</h2><label>Grupo<select value={g} onChange={e => setG(e.target.value)}><option value="">Todos los grupos</option>{groups.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label></div>
+    <p className="small">Puntaje = promedio de la última evaluación técnica y física (sobre 100). En empate, gana quien tiene mejor asistencia.</p>
+    {rows.length ? <table className="tbl"><thead><tr><th>#</th><th>Jugador</th><th>Puntaje</th><th>Técnica</th><th>Físico</th><th>Asistencia</th></tr></thead><tbody>
+      {rows.map((r, i) => <tr key={r.p.id} className="rowlink" onClick={() => open(r.p)}><td>{r.total !== null ? medal(i) : '—'}</td><td><strong>{r.p.full_name}</strong></td><td><strong>{r.total ?? 'Sin evaluar'}</strong></td><td>{r.tec ?? '—'}</td><td>{r.fis ?? '—'}</td><td>{r.pct !== null ? r.pct + '%' : '—'}</td></tr>)}
+    </tbody></table> : <p>No hay jugadores en este grupo.</p>}
   </section>;
 }
 

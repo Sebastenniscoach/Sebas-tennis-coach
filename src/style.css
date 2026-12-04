@@ -47,3 +47,10 @@ input[type=range]{padding:0;accent-color:#7fae4e}
 a.mini{padding:4px 10px;margin:0 0 0 6px;font-size:12px;border-radius:6px}
 .small{font-size:14px;margin:4px 0}.stats .price{font-size:30px}.stats p{margin:0}
 @media(max-width:700px){.grid2,.grid3{grid-template-columns:1fr}.barrow{grid-template-columns:100px 1fr 20px}.stats{grid-template-columns:1fr 1fr}}
+
+/* Noticias y ranking */
+.newsgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}
+.news img{width:calc(100% + 48px);margin:-24px -24px 16px;max-height:280px;object-fit:cover;border-radius:12px 12px 0 0;display:block;background:#eef4ed}
+.news p{white-space:pre-line}
+.rowlink{cursor:pointer}.rowlink:hover td{background:#f4f8ef}
+@media(max-width:600px){.tbl th:nth-child(4),.tbl td:nth-child(4),.tbl th:nth-child(5),.tbl td:nth-child(5){display:none}}
