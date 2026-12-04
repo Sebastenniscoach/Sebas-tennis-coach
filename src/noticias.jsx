@@ -30,17 +30,84 @@ function Post({ n, children }) {
   </article>;
 }
 
-// Vista pública (pestaña Noticias). Si no hay publicaciones, muestra el contenido original.
-export function NoticiasPublic({ db, fallback }) {
-  const [list, setList] = useState(null);
+// Tipos de torneo/evento y su color en el calendario
+export const KINDS = {
+  anual: { label: 'Torneo anual', color: '#b7791f' },
+  nacional: { label: 'Torneo nacional', color: '#1c4580' },
+  interno: { label: 'Torneo interno', color: '#3b7a2a' },
+  evento: { label: 'Evento', color: '#8e3f24' },
+};
+const kindOf = t => KINDS[t.kind] ? t.kind : 'interno';
+const DOW = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+const ymd = d => d.toLocaleDateString('en-CA');
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+function Calendario({ list }) {
+  const now = new Date();
+  const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() });
+  const first = new Date(ym.y, ym.m, 1), lead = (first.getDay() + 6) % 7, days = new Date(ym.y, ym.m + 1, 0).getDate();
+  const cells = [...Array(lead).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
+  const on = d => { const k = ymd(new Date(ym.y, ym.m, d)); return list.filter(t => t.start_date <= k && (t.end_date || t.start_date) >= k); };
+  const move = n => { const d = new Date(ym.y, ym.m + n, 1); setYm({ y: d.getFullYear(), m: d.getMonth() }); };
+  const todayK = ymd(now);
+  return <section className="panel cal">
+    <div className="rowhead"><h2>📅 Calendario de torneos y eventos</h2>
+      <div className="actions"><button className="outline" onClick={() => move(-1)} aria-label="Mes anterior">‹</button><strong className="calmonth">{MESES[ym.m]} {ym.y}</strong><button className="outline" onClick={() => move(1)} aria-label="Mes siguiente">›</button></div></div>
+    <div className="legend">{Object.entries(KINDS).map(([k, v]) => <span key={k}><i style={{ background: v.color }} />{v.label}</span>)}</div>
+    <div className="calgrid">{DOW.map(d => <div key={d} className="dow">{d}</div>)}
+      {cells.map((d, i) => d ? <div key={i} className={'day' + (ymd(new Date(ym.y, ym.m, d)) === todayK ? ' today' : '')}><span className="dnum">{d}</span>
+        {on(d).map(t => <span key={t.id} className="calev" style={{ background: KINDS[kindOf(t)].color }} title={`${KINDS[kindOf(t)].label}: ${t.name}`}>{t.name}</span>)}</div> : <div key={i} className="day empty" />)}
+    </div>
+  </section>;
+}
+
+const ESTADO = { inscrito: 'Inscrito ✅', asistira: 'Asistirás ✅', no_asistira: 'No asistirás', cancelado: 'Inscripción cancelada' };
+
+// Vista pública (pestaña Noticias): calendario, próximos torneos (inscripción/confirmación),
+// cumpleañeros del mes (solo con sesión) y publicaciones. Si no hay publicaciones, se muestra el texto original.
+export function NoticiasPublic({ db, session, coach, notify, fallback }) {
+  const [list, setList] = useState(null), [tours, setTours] = useState([]), [entries, setEntries] = useState([]), [bdays, setBdays] = useState([]);
+  const loadEntries = () => session && db.from('academy_tournament_entries').select('*').eq('profile_id', session.id).then(({ data, error }) => setEntries(error ? [] : data || []));
   useEffect(() => {
     if (!db) { setList([]); return; }
     db.from('news').select('*').eq('published', true).order('published_at', { ascending: false }).limit(30)
       .then(({ data, error }) => setList(error ? [] : data || []));
+    db.from('academy_tournaments').select('*').order('start_date').then(({ data, error }) => setTours(error ? [] : data || []));
   }, []);
-  if (list === null) return <p>Cargando noticias…</p>;
-  if (!list.length) return fallback;
-  return <div className="newsgrid">{list.map(n => <Post key={n.id} n={n} />)}</div>;
+  useEffect(() => {
+    if (!db || !session) { setEntries([]); setBdays([]); return; }
+    loadEntries();
+    db.rpc('cumpleanos_del_mes').then(({ data, error }) => setBdays(error ? [] : data || []));
+  }, [session?.id]);
+  async function setEntry(t, status) {
+    if (!session) { notify && notify('Inicia sesión para inscribirte o confirmar asistencia.'); return; }
+    const r = await db.from('academy_tournament_entries').upsert({ tournament_id: t.id, profile_id: session.id, status }, { onConflict: 'tournament_id,profile_id' });
+    notify && notify(r.error ? 'No se pudo guardar: ' + r.error.message : status === 'inscrito' ? `¡Quedaste inscrito en ${t.name}!` : status === 'asistira' ? `Confirmaste tu asistencia a ${t.name}.` : status === 'no_asistira' ? 'Gracias por avisar.' : 'Inscripción cancelada.');
+    loadEntries();
+  }
+  const today = new Date().toLocaleDateString('en-CA');
+  const upcoming = tours.filter(t => (t.end_date || t.start_date) >= today).slice(0, 12);
+  const mine = id => entries.find(e => e.tournament_id === id);
+  return <>
+    <Calendario list={tours} />
+    {upcoming.length > 0 && <section className="panel"><h2>Próximos torneos y eventos</h2>
+      {upcoming.map(t => { const k = kindOf(t), e = mine(t.id), externo = k === 'anual' || k === 'nacional';
+        return <div className="entry tourrow" key={t.id}>
+          <span className="kindtag" style={{ background: KINDS[k].color }}>{KINDS[k].label}</span>
+          <div className="tourinfo"><strong>{t.name}</strong><p>{fmt(t.start_date)}{t.end_date && t.end_date !== t.start_date ? ' – ' + fmt(t.end_date) : ''}{t.location ? ' · ' + t.location : ''}{t.category ? ' · ' + t.category : ''}</p>{e && <p className="small"><strong>{ESTADO[e.status]}</strong></p>}</div>
+          {!coach && <div className="actions">
+            {k === 'interno' && t.signup_open !== false && (e?.status === 'inscrito'
+              ? <button className="outline" onClick={() => setEntry(t, 'cancelado')}>Cancelar inscripción</button>
+              : <button className="primary" onClick={() => setEntry(t, 'inscrito')}>Inscribirme</button>)}
+            {externo && <><button className={e?.status === 'asistira' ? 'primary' : 'outline'} onClick={() => setEntry(t, 'asistira')}>Asistiré</button><button className={e?.status === 'no_asistira' ? 'primary' : 'outline'} onClick={() => setEntry(t, 'no_asistira')}>No asistiré</button></>}
+          </div>}
+        </div>; })}
+      {!session && <p className="small">Inicia sesión para inscribirte a torneos internos o confirmar tu asistencia a los externos.</p>}
+    </section>}
+    {session && bdays.length > 0 && <section className="panel bday"><h2>🎂 Cumpleañeros de {MESES[new Date().getMonth()]}</h2>
+      <div className="bdaylist">{bdays.map((b, i) => <span key={i} className="chip"><strong>{b.dia}</strong> · {b.nombre}</span>)}</div></section>}
+    {list === null ? <p>Cargando noticias…</p> : list.length ? <div className="newsgrid">{list.map(n => <Post key={n.id} n={n} />)}</div> : fallback}
+  </>;
 }
 
 // Editor del coach (Panel coach → Noticias)

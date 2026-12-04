@@ -5,12 +5,15 @@ import './style.css';
 import{Academia,MiProgreso}from'./academia.jsx';
 import{NoticiasPublic,NoticiasAdmin}from'./noticias.jsx';
 import{BolaS,Insignia}from'./logo.jsx';
+import{Registro,useCategories}from'./registro.jsx';
 const url=import.meta.env.VITE_SUPABASE_URL;
 const key=import.meta.env.VITE_SUPABASE_ANON_KEY;
 const db=url&&key?createClient(url,key):null;
 const money=n=>new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN',maximumFractionDigits:0}).format(n||0);
 const when=v=>new Date(v).toLocaleString('es-MX',{timeZone:'America/Mexico_City',dateStyle:'medium',timeStyle:'short'});
-const TABS=['Inicio','Noticias','Academia','Reservar','Mis reservas','Contacto'];
+const TABS=['Inicio','Noticias','Academia','Registro','Reservar','Mis reservas','Contacto'];
+const REG0={age:'',played_before:'',played_time:'',medical_conditions:'',membership_number:'',gender:'',guardian_name:'',phone:'',category:''};
+const REGKEYS=Object.keys(REG0);
 // Estados que ocupan cupo (una reserva cancelada libera el lugar).
 const ACTIVE=['pending','confirmed'];
 const STATUS={pending:'Pendiente de confirmación',confirmed:'Confirmada',cancelled:'Cancelada'};
@@ -20,9 +23,9 @@ const es=m=>{if(!m)return '';const t={'Invalid login credentials':'Correo o cont
 const missingFn=e=>e&&(e.code==='PGRST202'||e.code==='42883');
 function App(){
 const[tab,setTab]=useState('Inicio'),[session,setSession]=useState(null),[coach,setCoach]=useState(false),[services,setServices]=useState([]),[slots,setSlots]=useState([]),[bookings,setBookings]=useState([]),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[fullName,setFullName]=useState(''),
-[tennisLevel,setTennisLevel]=useState('Principiante'),[mode,setMode]=useState('login'),[admin,setAdmin]=useState(false),[profiles,setProfiles]=useState([]),[bookedSlots,setBookedSlots]=useState([]),[adminTab,setAdminTab]=useState('Reservas'),
+[tennisLevel,setTennisLevel]=useState('Principiante'),[mode,setMode]=useState('login'),[admin,setAdmin]=useState(false),[profiles,setProfiles]=useState([]),[bookedSlots,setBookedSlots]=useState([]),[adminTab,setAdminTab]=useState('Reservas'),[reg,setReg]=useState(REG0),[myProfile,setMyProfile]=useState(null),[payEdit,setPayEdit]=useState({}),
   [form,setForm]=useState({service_id:'',starts_at:'',ends_at:'',location:''});
-async function load(){if(!db)return;const[s,a]=await Promise.all([db.from('services').select('id,name,duration_minutes,price_mxn,capacity,active').eq('active',true).order('id'),db.from('availability').select('id,service_id,starts_at,ends_at,location,is_available').eq('is_available',true).gte('starts_at',new Date().toISOString()).order('starts_at')]);if(s.error)setNotice('No se pudieron leer los servicios: '+s.error.message);else setServices(s.data||[]);if(a.error)setNotice('No se pudieron leer los horarios: '+a.error.message);else setSlots(a.data||[])}
+async function load(){if(!db)return;let[s,a]=await Promise.all([db.from('services').select('id,name,duration_minutes,price_mxn,capacity,active,payment_url').eq('active',true).order('id'),db.from('availability').select('id,service_id,starts_at,ends_at,location,is_available').eq('is_available',true).gte('starts_at',new Date().toISOString()).order('starts_at')]);if(s.error&&/payment_url/.test(s.error.message||''))s=await db.from('services').select('id,name,duration_minutes,price_mxn,capacity,active').eq('active',true).order('id');if(s.error)setNotice('No se pudieron leer los servicios: '+s.error.message);else setServices(s.data||[]);if(a.error)setNotice('No se pudieron leer los horarios: '+a.error.message);else setSlots(a.data||[])}
 
 async function authRefresh(user) {
   setSession(user || null);
@@ -32,8 +35,18 @@ async function authRefresh(user) {
     setAdmin(false);
     setBookings([]);
     setProfiles([]);
+    setMyProfile(null);
     return;
   }
+
+  // Perfil propio. Si se registró con correo por confirmar, sus datos quedaron en la cuenta: se copian al perfil.
+  const me = await db.from('profiles').select('*').eq('id', user.id).maybeSingle();
+  if (!me.error && me.data) {
+    const meta = user.user_metadata || {}, patch = {};
+    for (const k of REGKEYS) if ((me.data[k] === null || me.data[k] === undefined || me.data[k] === '') && meta[k] !== undefined && meta[k] !== '' && k in me.data) patch[k] = meta[k];
+    if (Object.keys(patch).length) { const u = await db.from('profiles').update(patch).eq('id', user.id); if (!u.error) Object.assign(me.data, patch); }
+    setMyProfile(me.data);
+  } else setMyProfile(null);
 
   const r = await db
     .from('coach_admins')
@@ -67,7 +80,7 @@ async function authRefresh(user) {
   if (isCoach) {
     const p = await db
       .from('profiles')
-      .select('id,full_name,tennis_level');
+      .select('*');
 
     if (!p.error) setProfiles(p.data || []);
     else setNotice('Error al cargar alumnos: ' + p.error.message);
@@ -88,7 +101,8 @@ async function login(e){e.preventDefault();if(!db)return;if(mode==='reset'){setB
     emailRedirectTo: window.location.origin,
     data: {
       full_name: fullName.trim(),
-      tennis_level: tennisLevel
+      tennis_level: tennisLevel,
+      ...Object.fromEntries(Object.entries(reg).filter(([k, v]) => v !== '').map(([k, v]) => [k, k === 'age' ? Number(v) : k === 'played_before' ? v === 'si' : v]))
     }
   }
 });setBusy(false);setNotice(r.error?es(r.error.message):mode==='login'?'Sesión iniciada.':r.data?.session?'Cuenta creada. ¡Bienvenido!':'Cuenta registrada. Revisa tu correo (y spam) para confirmarla antes de iniciar sesión.');if(!r.error)setPassword('')}
@@ -110,6 +124,8 @@ async function updateBooking(id,status){if(status==='cancelled'&&!window.confirm
   setNotice(r.error?es(r.error.message):status==='confirmed'?'Reservación confirmada.':'Reservación cancelada.');if(!r.error)authRefresh(session)}
 async function closeSlot(id){const sl=slots.find(x=>String(x.id)===String(id));const n=used(id);if(!window.confirm(`¿Retirar el horario ${sl?service(sl.service_id)?.name+' del '+when(sl.starts_at)+' en '+(sl.location||'lugar por definir'):''}?`+(n?`\n\n⚠️ Este horario ya tiene ${n} alumno(s) apartado(s). Su solicitud se conserva, pero el horario dejará de mostrarse para reservar.`:'')))return;setBusy(true);const r=await db.from('availability').update({is_available:false}).eq('id',id);setBusy(false);setNotice(r.error?r.error.message:'Horario retirado.');if(!r.error)load()}
 const service=id=>services.find(x=>String(x.id)===String(id));
+async function savePay(sv){const v=(payEdit[sv.id]??sv.payment_url??'').trim();if(v&&!/^https:\/\//.test(v)){setNotice('El link debe empezar con https://');return}setBusy(true);const r=await db.from('services').update({payment_url:v||null}).eq('id',sv.id).select('id');setBusy(false);setNotice(r.error?(/payment_url/.test(r.error.message)?'Primero ejecuta el SQL de mejoras v3 en Supabase.':'No se pudo guardar: '+r.error.message):!r.data?.length?'No se aplicó el cambio (permisos).':'Link de pago guardado para '+sv.name+'.');if(!r.error)load()}
+const cats=useCategories(db);
 const slotOf=id=>bookedSlots.find(s=>String(s.id)===String(id))||slots.find(s=>String(s.id)===String(id));
 const whenSafe=v=>v?when(v):'Horario no disponible';
 const used=id=>bookings.filter(b=>String(b.availability_id)===String(id)&&ACTIVE.includes(b.status)).length;
@@ -121,7 +137,7 @@ return <><header><div className="header"><div className="brand" onClick={()=>{se
   (b.status==='pending'?0:1)
 ).map(b=><div className="entry" key={b.id}><strong>Reserva #{b.id} · {b.status==='pending'?'Pendiente':
  b.status==='confirmed'?'Confirmada':
- b.status==='cancelled'?'Cancelada':b.status}</strong><p> {service(slotOf(b.availability_id)?.service_id)?.name||'Clase'} · Horario: {whenSafe(slotOf(b.availability_id)?.starts_at)} · {slotOf(b.availability_id)?.location||''} · Alumno: {profiles.find(p=>p.id===b.player_id)?.full_name || 'Nombre no disponible'} · Nivel: {profiles.find(p=>p.id===b.player_id)?.tennis_level || 'No especificado'}</p><div className="actions">{b.status==='pending'&&<button disabled={busy} onClick={()=>updateBooking(b.id,'confirmed')}>Confirmar</button>}{ACTIVE.includes(b.status)&&<button disabled={busy} className="outline" onClick={()=>updateBooking(b.id,'cancelled')}>Cancelar</button>}</div></div>):<p>No hay solicitudes visibles.</p>}</section></>}</main>:<main>{tab==='Inicio'&&<><section className="hero"><div className="heroinner"><span className="eyebrow">ENTRENA · MEJORA · DISFRUTA</span><h1>Tu mejor tenis<br/><em>comienza aquí.</em></h1><p>Clases personalizadas y clínicas para disfrutar cada punto. Entrena con Sebastián y lleva tu juego al siguiente nivel.</p><button className="lightbtn" onClick={()=>setTab('Reservar')}>Ver clases disponibles ↗</button></div><div className="court" aria-hidden="true"><div className="courtline"/><div className="courtbadge"><Insignia size={210} id="logo-hero" title="Insignia Sebas Tennis Coach"/></div></div></section><section className="sectionhead"><span className="eyebrow">TU ENTRENAMIENTO</span><h2>Una experiencia a tu medida</h2><p>Entrenamientos enfocados en técnica, confianza y constancia.</p></section><div className="cards"><article className="panel"><span className="num">01</span><h3>Clases particulares</h3><p>Atención individual para perfeccionar golpes, desplazamiento y estrategia.</p></article><article className="panel"><span className="num">02</span><h3>Clínicas grupales</h3><p>Practica con otros jugadores en sesiones dinámicas y divertidas.</p></article><article className="panel"><span className="num">03</span><h3>Consejos de tenis</h3><p>Aprende fundamentos, reglas y hábitos para mejorar tu juego.</p></article></div>
+ b.status==='cancelled'?'Cancelada':b.status}</strong><p> {service(slotOf(b.availability_id)?.service_id)?.name||'Clase'} · Horario: {whenSafe(slotOf(b.availability_id)?.starts_at)} · {slotOf(b.availability_id)?.location||''} · Alumno: {profiles.find(p=>p.id===b.player_id)?.full_name || 'Nombre no disponible'} · Nivel: {profiles.find(p=>p.id===b.player_id)?.tennis_level || 'No especificado'}{profiles.find(p=>p.id===b.player_id)?.category?' · Cat. '+profiles.find(p=>p.id===b.player_id).category:''}{profiles.find(p=>p.id===b.player_id)?.phone?' · Tel. '+profiles.find(p=>p.id===b.player_id).phone:''}{profiles.find(p=>p.id===b.player_id)?.medical_conditions&&!/^ninguna?$/i.test(profiles.find(p=>p.id===b.player_id).medical_conditions)?' · ⚠️ '+profiles.find(p=>p.id===b.player_id).medical_conditions:''}</p><div className="actions">{b.status==='pending'&&<button disabled={busy} onClick={()=>updateBooking(b.id,'confirmed')}>Confirmar</button>}{ACTIVE.includes(b.status)&&<button disabled={busy} className="outline" onClick={()=>updateBooking(b.id,'cancelled')}>Cancelar</button>}</div></div>):<p>No hay solicitudes visibles.</p>}</section><section className="panel" style={{marginTop:24}}><h2>💳 Pagos en línea</h2><p className="small">Pega aquí el link de cobro de cada servicio (Mercado Pago, tu banco, PayPal…). Cuando confirmes una clase, el alumno verá el botón “Pagar en línea”. Si lo dejas vacío, se mantiene el pago por transferencia.</p>{services.map(sv=><div className="entry pickrow" key={sv.id}><label style={{flex:1}}>{sv.name} · {money(sv.price_mxn)}<input type="url" placeholder="https://mpago.la/..." value={payEdit[sv.id]??sv.payment_url??''} onChange={e=>setPayEdit({...payEdit,[sv.id]:e.target.value})}/></label><button className="primary" disabled={busy} onClick={()=>savePay(sv)}>Guardar</button></div>)}</section></>}</main>:<main>{tab==='Inicio'&&<><section className="hero"><div className="heroinner"><span className="eyebrow">ENTRENA · MEJORA · DISFRUTA</span><h1>Tu mejor tenis<br/><em>comienza aquí.</em></h1><p>Clases personalizadas y clínicas para disfrutar cada punto. Entrena con Sebastián y lleva tu juego al siguiente nivel.</p><button className="lightbtn" onClick={()=>setTab('Reservar')}>Ver clases disponibles ↗</button></div><div className="court" aria-hidden="true"><div className="courtline"/><div className="courtbadge"><Insignia size={210} id="logo-hero" title="Insignia Sebas Tennis Coach"/></div></div></section><section className="sectionhead"><span className="eyebrow">TU ENTRENAMIENTO</span><h2>Una experiencia a tu medida</h2><p>Entrenamientos enfocados en técnica, confianza y constancia.</p></section><div className="cards"><article className="panel"><span className="num">01</span><h3>Clases particulares</h3><p>Atención individual para perfeccionar golpes, desplazamiento y estrategia.</p></article><article className="panel"><span className="num">02</span><h3>Clínicas grupales</h3><p>Practica con otros jugadores en sesiones dinámicas y divertidas.</p></article><article className="panel"><span className="num">03</span><h3>Consejos de tenis</h3><p>Aprende fundamentos, reglas y hábitos para mejorar tu juego.</p></article></div>
 <section className="panel" style={{marginTop:32,padding:24}}>
   <span className="eyebrow">CONOCE A TU ENTRENADOR</span>
   <h2>Sebastián Suárez</h2>
@@ -212,11 +228,12 @@ return <><header><div className="header"><div className="brand" onClick={()=>{se
   </div>
 </section>
 </>}
-{tab==='Noticias'&&<><div className="sectionhead"><span className="eyebrow">EN LA CANCHA</span><h1>Noticias y eventos</h1><p>Espacio preparado para publicar torneos, clínicas especiales y novedades.</p></div><NoticiasPublic db={db} fallback={<div className="panel"><h2>Próximamente</h2><p>El coach podrá compartir aquí anuncios y fotografías. Todavía no hay publicaciones conectadas a la base de datos.</p></div>}/></>}
+{tab==='Noticias'&&<><div className="sectionhead"><span className="eyebrow">EN LA CANCHA</span><h1>Noticias y eventos</h1><p>Espacio preparado para publicar torneos, clínicas especiales y novedades.</p></div><NoticiasPublic db={db} session={session} coach={coach} notify={setNotice} fallback={<div className="panel"><h2>Próximamente</h2><p>El coach podrá compartir aquí anuncios y fotografías. Todavía no hay publicaciones conectadas a la base de datos.</p></div>}/></>}
 {tab==='Academia'&&<><div className="sectionhead"><span className="eyebrow">APRENDE TENIS</span><h1>Academia y tips</h1><p>Fundamentos para jugar con confianza.</p></div><div className="cards">{[['El saque','Trabaja un lanzamiento consistente y una postura equilibrada.'],['El golpe de derecha','Prepara temprano la raqueta y termina el movimiento hacia el objetivo.'],['Juego de pies','Da pequeños pasos de ajuste antes de impactar la pelota.']].map(([h,p])=><article className="panel" key={h}><div className="video">▶</div><h3>{h}</h3><p>{p}</p><small>Consejo escrito · video pendiente</small></article>)}</div></>}
+{tab==='Registro'&&<Registro db={db} session={session} profileCat={myProfile?.category} notify={setNotice} choose={code=>{setReg({...reg,category:code});setMode('signup');setTab('Contacto');setNotice('Completa tu registro: ya elegimos tu categoría.')}}/>}
 {tab==='Reservar'&&<><div className="sectionhead"><span className="eyebrow">TU PRÓXIMA CLASE</span><h1>Reserva tu entrenamiento</h1><p>Consulta precios y horarios publicados por Sebastián. Las solicitudes requieren confirmación.</p></div><h2>Servicios</h2><div className="cards">{services.length?services.map(s=><article className="panel" key={s.id}><span className="eyebrow">{s.duration_minutes} MINUTOS</span><h3>{s.name}</h3><div className="price">{money(s.price_mxn)}</div><p>{s.capacity>1?`Hasta ${s.capacity} jugadores`:'Sesión personalizada'}</p></article>):<div className="panel"><p>Aún no se muestran servicios. Comprueba la conexión y las políticas de lectura en Supabase.</p></div>}</div><h2>Horarios disponibles</h2><div className="slotgrid">{slots.length?slots.map(s=><article className="panel" key={s.id}><strong>{service(s.service_id)?.name||'Entrenamiento'}</strong><p>{when(s.starts_at)}</p><p>{s.location||'Lugar por confirmar'}</p><div className="slotbottom"><strong>{money(service(s.service_id)?.price_mxn)}</strong>{mine.some(b=>String(b.availability_id)===String(s.id)&&ACTIVE.includes(b.status))?<span className="eyebrow">Ya solicitada</span>:<button disabled={busy} onClick={()=>reserve(s.id)}>Solicitar clase</button>}</div></article>):<div className="panel"><p>Por el momento no hay horarios publicados.</p></div>}</div></>}
-{tab==='Mis reservas'&&<><div className="sectionhead"><span className="eyebrow">MIS ENTRENAMIENTOS</span><h1>Mis reservas</h1><p>Consulta el estado de tus solicitudes de clase. El pago se realiza por transferencia una vez que Sebastián confirma la clase.</p></div>{!session?<p>Inicia sesión para consultar tus reservas.</p>:mine.length?<div className="slotgrid">{mine.map(b=>{const s=slotOf(b.availability_id);return <article className="panel" key={b.id}><h3>{service(s?.service_id)?.name||'Reserva'} #{b.id}</h3><p>Horario: {whenSafe(s?.starts_at)}{s?.location?' · '+s.location:''}</p><p>Estado: <strong>{STATUS[b.status]||b.status}</strong></p>{ACTIVE.includes(b.status)&&s?.starts_at&&new Date(s.starts_at)>new Date()&&<button disabled={busy} className="outline" onClick={()=>cancelMine(b.id)}>Cancelar solicitud</button>}</article>})}</div>:<p>Todavía no tienes reservas registradas.</p>}{session&&!coach&&<MiProgreso db={db} session={session}/>}</>}
-  {tab==='Contacto'&&<><div className="sectionhead"><span className="eyebrow">HABLEMOS DE TENIS</span><h1>Contacto y acceso</h1><p>Consulta las redes oficiales del coach cuando se publiquen. Accede para solicitar y gestionar tus clases.</p></div><div className="cols"><section className="panel"><h2>{mode==='reset'?'Nueva contraseña':session?'Tu cuenta':mode==='login'?'Iniciar sesión':'Crear cuenta'}</h2>{mode==='reset'?<form onSubmit={login}><label>Nueva contraseña<input required type="password" autoComplete="new-password" minLength={6} value={password} onChange={e=>setPassword(e.target.value)}/></label><button disabled={busy||!db} className="primary">Guardar contraseña</button></form>:session?<><p>Sesión activa: {session.email}</p>{coach&&<button onClick={()=>setAdmin(true)}>Abrir panel del coach</button>}<button className="outline" onClick={()=>db.auth.signOut()}>Cerrar sesión</button></>:<><form onSubmit={login}>{mode==='signup'&&<>
+{tab==='Mis reservas'&&<><div className="sectionhead"><span className="eyebrow">MIS ENTRENAMIENTOS</span><h1>Mis reservas</h1><p>Consulta el estado de tus solicitudes, tu grupo y tu avance. Cuando Sebastián confirme tu clase podrás pagar en línea o por transferencia.</p></div>{!session?<p>Inicia sesión para consultar tus reservas.</p>:mine.length?<div className="slotgrid">{mine.map(b=>{const s=slotOf(b.availability_id);return <article className="panel" key={b.id}><h3>{service(s?.service_id)?.name||'Reserva'} #{b.id}</h3><p>Horario: {whenSafe(s?.starts_at)}{s?.location?' · '+s.location:''}</p><p>Estado: <strong>{STATUS[b.status]||b.status}</strong></p>{b.status==='confirmed'&&service(s?.service_id)?.payment_url&&<a className="btn paybtn" href={service(s.service_id).payment_url} target="_blank" rel="noopener noreferrer">💳 Pagar en línea · {money(service(s.service_id).price_mxn)}</a>}{b.status==='confirmed'&&!service(s?.service_id)?.payment_url&&<p className="small">Pago por transferencia: Sebastián te compartirá los datos.</p>}{ACTIVE.includes(b.status)&&s?.starts_at&&new Date(s.starts_at)>new Date()&&<button disabled={busy} className="outline" onClick={()=>cancelMine(b.id)}>Cancelar solicitud</button>}</article>})}</div>:<p>Todavía no tienes reservas registradas.</p>}{session&&!coach&&<MiProgreso db={db} session={session} profile={myProfile}/>}</>}
+  {tab==='Contacto'&&<><div className="sectionhead"><span className="eyebrow">HABLEMOS DE TENIS</span><h1>Contacto y acceso</h1><p>Consulta las redes oficiales del coach cuando se publiquen. Accede para solicitar y gestionar tus clases.</p></div><div className="cols"><section className="panel"><h2>{mode==='reset'?'Nueva contraseña':session?'Tu cuenta':mode==='login'?'Iniciar sesión':'Crear cuenta'}</h2>{mode==='reset'?<form onSubmit={login}><label>Nueva contraseña<input required type="password" autoComplete="new-password" minLength={6} value={password} onChange={e=>setPassword(e.target.value)}/></label><button disabled={busy||!db} className="primary">Guardar contraseña</button></form>:session?<><p>Sesión activa: {session.email}</p>{!coach&&<button className="outline" onClick={()=>setTab('Mis reservas')}>Ver mi perfil, grupo y avance</button>}{coach&&<button onClick={()=>setAdmin(true)}>Abrir panel del coach</button>}<button className="outline" onClick={()=>db.auth.signOut()}>Cerrar sesión</button></>:<><form onSubmit={login}>{mode==='signup'&&<>
   <label>
     Nombre completo
     <input
@@ -239,6 +256,21 @@ return <><header><div className="header"><div className="brand" onClick={()=>{se
       <option value="Avanzado">Avanzado</option>
     </select>
   </label>
+  <div className="grid2">
+    <label>Edad<input required type="number" min="3" max="99" inputMode="numeric" value={reg.age} onChange={e=>setReg({...reg,age:e.target.value})}/></label>
+    <label>Género<select value={reg.gender} onChange={e=>setReg({...reg,gender:e.target.value})}><option value="">—</option><option>Femenino</option><option>Masculino</option><option>Prefiero no decir</option></select></label>
+  </div>
+  <div className="grid2">
+    <label>¿Has jugado tenis antes?<select required value={reg.played_before} onChange={e=>setReg({...reg,played_before:e.target.value})}><option value="">Selecciona</option><option value="si">Sí</option><option value="no">No</option></select></label>
+    {reg.played_before==='si'&&<label>¿Cuánto tiempo?<select value={reg.played_time} onChange={e=>setReg({...reg,played_time:e.target.value})}><option value="">Selecciona</option><option>Menos de 6 meses</option><option>6 a 12 meses</option><option>1 a 2 años</option><option>2 a 5 años</option><option>Más de 5 años</option></select></label>}
+  </div>
+  <label>Condición médica, lesiones o alergias<input value={reg.medical_conditions} onChange={e=>setReg({...reg,medical_conditions:e.target.value})} placeholder="Escribe “Ninguna” si no aplica"/></label>
+  <div className="grid2">
+    <label>Número de membresía<input value={reg.membership_number} onChange={e=>setReg({...reg,membership_number:e.target.value})} placeholder="Si eres socio del club"/></label>
+    <label>Número celular<input required type="tel" inputMode="tel" autoComplete="tel" value={reg.phone} onChange={e=>setReg({...reg,phone:e.target.value})} placeholder="10 dígitos"/></label>
+  </div>
+  <label>Madre, padre o tutor{Number(reg.age)>0&&Number(reg.age)<18?' (obligatorio para menores)':''}<input required={Number(reg.age)>0&&Number(reg.age)<18} value={reg.guardian_name} onChange={e=>setReg({...reg,guardian_name:e.target.value})}/></label>
+  <label>Categoría que te interesa<select value={reg.category} onChange={e=>setReg({...reg,category:e.target.value})}><option value="">Aún no sé</option>{cats.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
 </>}<label>Correo<input required type="email" autoComplete="email" autoCapitalize="none" inputMode="email" value={email} onChange={e=>setEmail(e.target.value.trim())}/></label><label>Contraseña<input required type="password" autoComplete={mode==='login'?'current-password':'new-password'} minLength={6} value={password} onChange={e=>setPassword(e.target.value)}/></label><button disabled={busy||!db} className="primary">{mode==='login'?'Entrar':'Registrarme'}</button></form><button className="textbtn" onClick={()=>setMode(mode==='login'?'signup':'login')}>{mode==='login'?'¿Nuevo alumno? Crear cuenta':'Ya tengo cuenta'}</button>{mode==='login'&&<button className="textbtn" disabled={busy} onClick={forgot}>Olvidé mi contraseña</button>}</>}</section><section className="panel"><h2>Conecta con Sebastián</h2><p>Próximamente: WhatsApp, Instagram, ubicación y datos de contacto oficiales.</p><p>Los datos de contacto no se publicarán hasta que el coach los confirme.</p></section><div style={{display:'flex',gap:'12px',flexWrap:'wrap',justifyContent:'center',padding:'24px'}}>
   <a href="https://wa.me/524272455402" target="_blank" rel="noopener noreferrer" className="btn">
     WhatsApp Sebastián Suárez

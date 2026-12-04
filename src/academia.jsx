@@ -2,6 +2,8 @@
 // Requiere ejecutar supabase/academia_2026-12.sql. Si las tablas no existen, se muestra un aviso.
 import React, { useEffect, useMemo, useState } from 'react';
 import { Ejercicios } from './ejercicios.jsx';
+import { CategoriasAdmin, useCategories } from './registro.jsx';
+import { KINDS } from './noticias.jsx';
 
 export const TECH = ['Saque', 'Derecha', 'Revés', 'Volea', 'Smash', 'Juego de pies', 'Táctica'];
 export const PHYS = ['Velocidad', 'Resistencia', 'Agilidad', 'Coordinación', 'Fuerza', 'Flexibilidad'];
@@ -95,15 +97,16 @@ export function Academia({ db, notify }) {
   return <>
     {ups.length > 0 && sub === 'Jugadores' && !sel && <section className="panel bday up"><strong>⬆️ Propuestas de subida de nivel</strong>{ups.map(({ p, k, from }) => <div key={p.id + k} className="uprow"><span><strong>{p.full_name}</strong> · {k}: {LEVELS[from - 1]} → <strong>{LEVELS[from]}</strong> <small>(4 o más en sus 2 últimas evaluaciones)</small></span><span className="actions"><button onClick={() => decide(p, k, true)}>Subir de nivel</button><button className="outline" onClick={() => decide(p, k, false)}>Ahora no</button></span></div>)}</section>}
     {birthdays.length > 0 && <section className="panel bday"><strong>🎂 Cumpleaños esta semana</strong>{birthdays.map(({ p, d }) => <p key={p.id}>{p.full_name} · {d === 0 ? '¡hoy!' : `en ${d} día${d > 1 ? 's' : ''}`} · cumple {age(p.birth_date) + (d === 0 ? 0 : 1)} años {p.phone && <a className="mini" href={`https://wa.me/${phoneDigits(p.phone)}?text=${encodeURIComponent(`🎾🎂 ¡Feliz cumpleaños, ${p.full_name.split(' ')[0]}! Te desea Sebas Tennis Coach.`)}`} target="_blank" rel="noopener noreferrer">Felicitar</a>}</p>)}</section>}
-    <div className="subtabs">{['Jugadores', 'Asistencia', 'Ranking', 'Ejercicios', 'Plan semanal', 'Torneos', 'Grupos'].map(t => <button key={t} className={sub === t ? 'selected' : ''} onClick={() => { setSub(t); setSel(null); }}>{t}</button>)}</div>
+    <div className="subtabs">{['Jugadores', 'Asistencia', 'Ranking', 'Ejercicios', 'Plan de trabajo', 'Torneos', 'Grupos', 'Categorías'].map(t => <button key={t} className={sub === t ? 'selected' : ''} onClick={() => { setSub(t); setSel(null); }}>{t}</button>)}</div>
     {sub === 'Jugadores' && (sel
       ? <Ficha db={db} notify={notify} player={sel} groups={groups} accounts={accounts} groupName={groupName} back={() => { setSel(null); loadBase(); }} />
       : <Jugadores players={players} groups={groups} groupName={groupName} open={setSel} db={db} notify={notify} reload={loadBase} />)}
     {sub === 'Asistencia' && <Asistencia db={db} notify={notify} players={players} groups={groups} />}
     {sub === 'Ranking' && <Ranking db={db} players={players} groups={groups} open={p => { setSel(p); setSub('Jugadores'); }} />}
     {sub === 'Ejercicios' && <Ejercicios db={db} notify={notify} />}
-    {sub === 'Plan semanal' && <Plan db={db} notify={notify} groups={groups} groupName={groupName} />}
-    {sub === 'Torneos' && <Torneos db={db} notify={notify} players={players} />}
+    {sub === 'Plan de trabajo' && <PlanTrabajo db={db} notify={notify} groups={groups} groupName={groupName} />}
+    {sub === 'Torneos' && <Torneos db={db} notify={notify} players={players} accounts={accounts} />}
+    {sub === 'Categorías' && <CategoriasAdmin db={db} notify={notify} />}
     {sub === 'Grupos' && <Grupos db={db} notify={notify} groups={groups} players={players} reload={loadBase} />}
   </>;
 }
@@ -133,7 +136,7 @@ function Jugadores({ players, groups, groupName, open, db, notify, reload }) {
     <div className="grid2"><label>Buscar<input value={q} onChange={e => setQ(e.target.value)} placeholder="Nombre del jugador" /></label>
       <label>Grupo<select value={g} onChange={e => setG(e.target.value)}><option value="">Todos</option>{groups.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label></div>
     {list.length ? list.map(p => <button key={p.id} className="entry rowbtn" onClick={() => open(p)}>
-      <strong>{p.full_name}{p.injuries && <span className="warn" title={p.injuries}> ⚠️ Molestias</span>}</strong><span>{[age(p.birth_date) !== null && `${age(p.birth_date)} años`, groupName(p.group_id), p.hand, p.guardian_name && `Tutor: ${p.guardian_name}`].filter(Boolean).join(' · ')}</span><span aria-hidden="true">›</span>
+      <strong>{p.full_name}{p.injuries && <span className="warn" title={p.injuries}> ⚠️ Molestias</span>}</strong><span>{[age(p.birth_date) !== null && `${age(p.birth_date)} años`, groupName(p.group_id), p.category && `Cat. ${p.category === 'NOVATOS' ? 'Novatos' : p.category}`, p.hand, p.guardian_name && `Tutor: ${p.guardian_name}`].filter(Boolean).join(' · ')}</span><span aria-hidden="true">›</span>
     </button>) : <p>No hay jugadores {q || g ? 'con ese filtro' : 'registrados todavía'}.</p>}
   </section>;
 }
@@ -172,6 +175,7 @@ function Importar({ db, notify, groups, done }) {
 }
 
 function Ficha({ db, notify, player, groups, accounts, groupName, back }) {
+  const cats = useCategories(db);
   const [p, setP] = useState(player), [tab, setTab] = useState('Datos'), [evals, setEvals] = useState([]), [att, setAtt] = useState([]), [res, setRes] = useState([]);
   async function load() {
     const [e, a, r] = await Promise.all([
@@ -210,6 +214,7 @@ function Ficha({ db, notify, player, groups, accounts, groupName, back }) {
       <label>Fecha de nacimiento<input type="date" value={p.birth_date || ''} onChange={e => setP({ ...p, birth_date: e.target.value })} /></label>
       <label>Género<select value={p.gender || ''} onChange={e => setP({ ...p, gender: e.target.value })}><option value="">—</option><option>Femenino</option><option>Masculino</option></select></label>
       <label>Mano<select value={p.hand || ''} onChange={e => setP({ ...p, hand: e.target.value })}><option value="">—</option>{HANDS.map(h => <option key={h}>{h}</option>)}</select></label>
+      <label>Categoría<select value={p.category || ''} onChange={e => setP({ ...p, category: e.target.value })}><option value="">—</option>{cats.map(c => <option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
       <label>Molestias o lesiones<input value={p.injuries || ''} onChange={e => setP({ ...p, injuries: e.target.value })} placeholder="Ej. dolor de rodilla derecha, evitar saltos" /></label>
       <label>Teléfono (WhatsApp)<input type="tel" value={p.phone || ''} onChange={e => setP({ ...p, phone: e.target.value })} /></label>
       <label>Madre, padre o tutor<input value={p.guardian_name || ''} onChange={e => setP({ ...p, guardian_name: e.target.value })} /></label>
@@ -369,6 +374,68 @@ function Ranking({ db, players, groups, open }) {
   </section>;
 }
 
+function PlanTrabajo({ db, notify, groups, groupName }) {
+  const [v, setV] = useState('Semanal');
+  return <>
+    <div className="subtabs periodtabs">{['Diario', 'Semanal', 'Mensual', 'Trimestral'].map(t => <button key={t} className={v === t ? 'selected' : ''} onClick={() => setV(t)}>{t}</button>)}</div>
+    {v === 'Diario' && <PlanDiario db={db} groupName={groupName} />}
+    {v === 'Semanal' && <Plan db={db} notify={notify} groups={groups} groupName={groupName} />}
+    {(v === 'Mensual' || v === 'Trimestral') && <PlanPeriodo key={v} period={v === 'Mensual' ? 'mensual' : 'trimestral'} db={db} notify={notify} groups={groups} groupName={groupName} />}
+  </>;
+}
+
+// Sesión del día: lo planeado para esa fecha en el plan semanal, con los ejercicios completos.
+function PlanDiario({ db, groupName }) {
+  const [date, setDate] = useState(today()), [rows, setRows] = useState([]), [sessions, setSessions] = useState([]), [exs, setExs] = useState([]);
+  useEffect(() => {
+    db.from('academy_sessions').select('*').then(({ data }) => setSessions(data || []));
+    db.from('academy_exercises').select('*').then(({ data }) => setExs(data || []));
+  }, []);
+  useEffect(() => {
+    const d = new Date(date + 'T12:00:00'), dow = (d.getDay() + 6) % 7 + 1;
+    db.from('academy_weekly_plan').select('*').eq('week_start', monday(d)).eq('day', dow).then(({ data }) => setRows(data || []));
+  }, [date]);
+  return <section className="panel">
+    <div className="rowhead"><h2>Sesión del día</h2><label>Fecha<input type="date" value={date} onChange={e => setDate(e.target.value)} /></label></div>
+    <p className="small">Muestra lo que planeaste para este día en el plan semanal. Para agregar sesiones, usa la pestaña Semanal.</p>
+    {rows.length ? rows.map(x => { const se = sessions.find(z => z.id === x.session_id), items = se ? se.exercise_ids.map(id => exs.find(e => e.id === id)).filter(Boolean) : [];
+      return <div className="entry" key={x.id}><strong>{x.focus}</strong><p>{groupName(x.group_id) || 'Todos los grupos'}{x.details ? ' · ' + x.details : ''}</p>
+        {items.length > 0 && <><p className="small"><strong>{se.title}</strong> · {items.reduce((a, e) => a + (e.duration_min || 0), 0)} min</p><ol className="exlist">{items.map((e, i) => <li key={i}><strong>{e.name}</strong>{e.duration_min ? ` (${e.duration_min} min)` : ''}{e.description ? <><br /><span className="small">{e.description}</span></> : null}</li>)}</ol></>}
+      </div>; }) : <p>No hay sesiones planeadas para este día.</p>}
+  </section>;
+}
+
+// Planes mensual y trimestral: objetivos generales por grupo.
+function PlanPeriodo({ period, db, notify, groups, groupName }) {
+  const startOf = (d = new Date()) => period === 'mensual' ? new Date(d.getFullYear(), d.getMonth(), 1) : new Date(d.getFullYear(), Math.floor(d.getMonth() / 3) * 3, 1);
+  const [start, setStart] = useState(() => startOf()), [rows, setRows] = useState([]), [f, setF] = useState({ group_id: '', title: '', objectives: '', details: '' }), [ready, setReady] = useState(true);
+  const key = start.toLocaleDateString('en-CA');
+  const label = period === 'mensual' ? start.toLocaleDateString('es-MX', { month: 'long', year: 'numeric' }) : `Trimestre ${Math.floor(start.getMonth() / 3) + 1} · ${start.getFullYear()} (${start.toLocaleDateString('es-MX', { month: 'short' })} – ${new Date(start.getFullYear(), start.getMonth() + 2, 1).toLocaleDateString('es-MX', { month: 'short' })})`;
+  const load = () => db.from('academy_period_plans').select('*').eq('period', period).eq('start_date', key).order('id').then(({ data, error }) => { if (error) setReady(false); setRows(data || []); });
+  useEffect(() => { load(); }, [key]);
+  const move = n => setStart(new Date(start.getFullYear(), start.getMonth() + n * (period === 'mensual' ? 1 : 3), 1));
+  async function add(e) {
+    e.preventDefault();
+    const r = await db.from('academy_period_plans').insert({ ...f, period, start_date: key, group_id: f.group_id ? Number(f.group_id) : null });
+    notify(r.error ? 'No se pudo guardar: ' + r.error.message : 'Plan guardado.'); if (!r.error) { setF({ ...f, title: '', objectives: '', details: '' }); load(); }
+  }
+  async function del(x) { if (!window.confirm(`¿Borrar el plan "${x.title}"?`)) return; await db.from('academy_period_plans').delete().eq('id', x.id); load(); }
+  if (!ready) return <section className="panel"><p>Ejecuta <strong>supabase/mejoras_v3_2026-12.sql</strong> en Supabase para usar los planes mensual y trimestral.</p></section>;
+  return <section className="panel">
+    <div className="rowhead"><h2>Plan {period}</h2><div className="actions"><button className="outline" onClick={() => move(-1)} aria-label="Anterior">‹</button><span className="eyebrow" style={{ textTransform: 'capitalize' }}>{label}</span><button className="outline" onClick={() => move(1)} aria-label="Siguiente">›</button></div></div>
+    <form onSubmit={add}>
+      <div className="grid2"><label>Título<input required value={f.title} onChange={e => setF({ ...f, title: e.target.value })} placeholder={period === 'mensual' ? 'Ej. Mes del saque' : 'Ej. Preparación torneo de primavera'} /></label>
+        <label>Grupo<select value={f.group_id} onChange={e => setF({ ...f, group_id: e.target.value })}><option value="">Todos</option>{groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label></div>
+      <label>Objetivos (uno por renglón)<textarea rows="4" value={f.objectives} onChange={e => setF({ ...f, objectives: e.target.value })} placeholder={'Mejorar el % de primer saque\nTrabajar la volea de derecha'} /></label>
+      <label>Notas<input value={f.details} onChange={e => setF({ ...f, details: e.target.value })} placeholder="Torneos, evaluaciones, material…" /></label>
+      <button className="primary">Guardar plan</button>
+    </form>
+    {rows.length ? <div className="cards" style={{ marginTop: 16 }}>{rows.map(x => <article className="panel" key={x.id}><span className="eyebrow">{groupName(x.group_id) || 'Todos los grupos'}</span><h3>{x.title}</h3>
+      {x.objectives && <ul>{x.objectives.split('\n').filter(Boolean).map((o, i) => <li key={i}>{o}</li>)}</ul>}{x.details && <p className="small">{x.details}</p>}
+      <button className="textbtn" onClick={() => del(x)}>Borrar</button></article>)}</div> : <p>Aún no hay plan para este periodo.</p>}
+  </section>;
+}
+
 function Plan({ db, notify, groups, groupName }) {
   const [week, setWeek] = useState(monday()), [rows, setRows] = useState([]), [f, setF] = useState({ day: 1, group_id: '', focus: '', details: '', session_id: '' });
   const [sessions, setSessions] = useState([]), [exs, setExs] = useState([]);
@@ -407,20 +474,23 @@ function Plan({ db, notify, groups, groupName }) {
   </section>;
 }
 
-function Torneos({ db, notify, players }) {
-  const [list, setList] = useState([]), [res, setRes] = useState([]), [f, setF] = useState({ name: '', start_date: today(), end_date: '', location: '', category: '' }), [r, setR] = useState({ tournament_id: '', player_id: '', round_reached: '', wins: 0, losses: 0, comments: '' });
-  const load = async () => { const [t, x] = await Promise.all([db.from('academy_tournaments').select('*').order('start_date', { ascending: false }), db.from('academy_tournament_results').select('*')]); setList(t.data || []); setRes(x.data || []); };
+function Torneos({ db, notify, players, accounts }) {
+  const [list, setList] = useState([]), [res, setRes] = useState([]), [ent, setEnt] = useState([]), [f, setF] = useState({ name: '', start_date: today(), end_date: '', location: '', category: '', kind: 'interno' }), [r, setR] = useState({ tournament_id: '', player_id: '', round_reached: '', wins: 0, losses: 0, comments: '' });
+  const load = async () => { const [t, x, en] = await Promise.all([db.from('academy_tournaments').select('*').order('start_date', { ascending: false }), db.from('academy_tournament_results').select('*'), db.from('academy_tournament_entries').select('*')]); setList(t.data || []); setRes(x.data || []); setEnt(en.error ? [] : en.data || []); };
+  const aname = id => accounts.find(a => a.id === id)?.full_name || 'Alumno';
+  async function toggleSignup(t) { const x = await db.from('academy_tournaments').update({ signup_open: t.signup_open === false }).eq('id', t.id); notify(x.error ? x.error.message : t.signup_open === false ? 'Inscripciones abiertas.' : 'Inscripciones cerradas.'); load(); }
   useEffect(() => { load(); }, []);
   const stats = useMemo(() => { const w = res.reduce((a, b) => a + (b.wins || 0), 0), l = res.reduce((a, b) => a + (b.losses || 0), 0); return { w, l, pct: w + l ? Math.round(w / (w + l) * 100) : 0, titles: res.filter(x => x.round_reached === 'Campeón').length }; }, [res]);
-  async function addT(e) { e.preventDefault(); const x = await db.from('academy_tournaments').insert({ ...f, end_date: f.end_date || null }); notify(x.error ? x.error.message : 'Torneo agregado al calendario.'); if (!x.error) { setF({ ...f, name: '', location: '', category: '' }); load(); } }
+  async function addT(e) { e.preventDefault(); let x = await db.from('academy_tournaments').insert({ ...f, end_date: f.end_date || null }); if (x.error && /kind/.test(x.error.message)) { const { kind, ...rest } = f; x = await db.from('academy_tournaments').insert({ ...rest, end_date: f.end_date || null }); } notify(x.error ? x.error.message : 'Agregado al calendario.'); if (!x.error) { setF({ ...f, name: '', location: '', category: '' }); load(); } }
   async function addR(e) { e.preventDefault(); const x = await db.from('academy_tournament_results').insert({ ...r, tournament_id: Number(r.tournament_id), player_id: Number(r.player_id), wins: Number(r.wins), losses: Number(r.losses) }); notify(x.error ? x.error.message : 'Resultado registrado.'); if (!x.error) { setR({ ...r, player_id: '', round_reached: '', wins: 0, losses: 0, comments: '' }); load(); } }
   const pname = id => players.find(p => p.id === id)?.full_name || 'Jugador';
   const upcoming = list.filter(t => (t.end_date || t.start_date) >= today()), past = list.filter(t => (t.end_date || t.start_date) < today());
   return <>
     <div className="cards stats">{[[list.length, 'Torneos'], [stats.w + stats.l, 'Partidos'], [stats.pct + '%', `Victorias (${stats.w}G · ${stats.l}P)`], [stats.titles, 'Títulos']].map(([n, l]) => <article className="panel" key={l}><div className="price">{n}</div><p>{l}</p></article>)}</div>
     <div className="cols">
-      <section className="panel"><h2>Nuevo torneo</h2><form onSubmit={addT}>
+      <section className="panel"><h2>Nuevo torneo o evento</h2><form onSubmit={addT}>
         <label>Nombre<input required value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /></label>
+        <label>Tipo (color en el calendario)<select value={f.kind} onChange={e => setF({ ...f, kind: e.target.value })}>{Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></label>
         <div className="grid2"><label>Inicio<input type="date" required value={f.start_date} onChange={e => setF({ ...f, start_date: e.target.value })} /></label><label>Fin<input type="date" value={f.end_date} onChange={e => setF({ ...f, end_date: e.target.value })} /></label></div>
         <div className="grid2"><label>Sede<input value={f.location} onChange={e => setF({ ...f, location: e.target.value })} /></label><label>Categoría<input value={f.category} onChange={e => setF({ ...f, category: e.target.value })} placeholder="Ej. Sub 14" /></label></div>
         <button className="primary">Agregar al calendario</button></form></section>
@@ -432,7 +502,11 @@ function Torneos({ db, notify, players }) {
         <button className="primary">Guardar resultado</button></form></section>
     </div>
     <section className="panel"><h2>📅 Calendario</h2>
-      {[['Próximos', upcoming], ['Anteriores', past]].map(([h, arr]) => arr.length ? <div key={h}><h3>{h}</h3>{arr.map(t => { const rr = res.filter(x => x.tournament_id === t.id); return <div className="entry" key={t.id}><strong>{t.name}</strong><p>{fmt(t.start_date)}{t.end_date && t.end_date !== t.start_date ? ' – ' + fmt(t.end_date) : ''}{t.location ? ' · ' + t.location : ''}{t.category ? ' · ' + t.category : ''}</p>{rr.map(x => <p key={x.id} className="small">• {pname(x.player_id)}: {x.round_reached || '—'} · {x.wins}G–{x.losses}P</p>)}</div>; })}</div> : null)}
+      {[['Próximos', upcoming], ['Anteriores', past]].map(([h, arr]) => arr.length ? <div key={h}><h3>{h}</h3>{arr.map(t => { const rr = res.filter(x => x.tournament_id === t.id); const k = KINDS[t.kind] ? t.kind : 'interno', ee = ent.filter(x => x.tournament_id === t.id && x.status !== 'cancelado');
+        return <div className="entry" key={t.id}><span className="kindtag" style={{ background: KINDS[k].color }}>{KINDS[k].label}</span> <strong>{t.name}</strong><p>{fmt(t.start_date)}{t.end_date && t.end_date !== t.start_date ? ' – ' + fmt(t.end_date) : ''}{t.location ? ' · ' + t.location : ''}{t.category ? ' · ' + t.category : ''}</p>{rr.map(x => <p key={x.id} className="small">• {pname(x.player_id)}: {x.round_reached || '—'} · {x.wins}G–{x.losses}P</p>)}
+        {k === 'interno' && <p className="small"><strong>Inscritos ({ee.filter(x => x.status === 'inscrito').length}):</strong> {ee.filter(x => x.status === 'inscrito').map(x => aname(x.profile_id)).join(', ') || 'nadie aún'} · <button className="textbtn" onClick={() => toggleSignup(t)}>{t.signup_open === false ? 'Abrir inscripciones' : 'Cerrar inscripciones'}</button></p>}
+        {(k === 'anual' || k === 'nacional') && <p className="small"><strong>Asistirán ({ee.filter(x => x.status === 'asistira').length}):</strong> {ee.filter(x => x.status === 'asistira').map(x => aname(x.profile_id)).join(', ') || '—'}{ee.some(x => x.status === 'no_asistira') ? ` · No asistirán: ${ee.filter(x => x.status === 'no_asistira').map(x => aname(x.profile_id)).join(', ')}` : ''}</p>}
+        </div>; })}</div> : null)}
       {!list.length && <p>Aún no hay torneos registrados.</p>}
     </section>
   </>;
@@ -453,10 +527,12 @@ function Grupos({ db, notify, groups, players, reload }) {
 }
 
 // Vista del alumno: su ficha, evaluaciones, asistencia y torneos (solo si el coach vinculó su cuenta).
-export function MiProgreso({ db, session }) {
-  const [data, setData] = useState(null);
+export function MiProgreso({ db, session, profile }) {
+  const [data, setData] = useState(null), [groups, setGroups] = useState([]);
+  const cats = useCategories(db);
   useEffect(() => {
     if (!session) return;
+    db.from('academy_groups').select('*').then(({ data: g }) => setGroups(g || []));
     (async () => {
       const p = await db.from('academy_players').select('*').eq('profile_id', session.id);
       if (p.error || !p.data?.length) { setData({ players: [] }); return; }
@@ -471,12 +547,21 @@ export function MiProgreso({ db, session }) {
       setData({ players: p.data, evals: e.data || [], att: a.data || [], res: r.data || [], next: t.data || [], marks: m.data || [] });
     })();
   }, [session?.id]);
-  if (!session || !data || !data.players.length) return null;
+  if (!session || !data) return null;
+  const catName = c => c ? (cats.find(x => x.code === c)?.name || c) : null;
+  // Sin ficha vinculada: tarjeta básica del perfil con lo que el alumno registró.
+  if (!data.players.length) return profile ? <section className="panel" style={{ marginTop: 24 }}>
+    <span className="eyebrow">MI PERFIL</span><h2>{profile.full_name || 'Mi perfil'}</h2>
+    <div className="profgrid">{[['Categoría', catName(profile.category) || 'Por asignar'], ['Grupo', 'Por asignar'], ['Horario', 'Por asignar'], ['Nivel', profile.tennis_level || '—']].map(([k, v]) => <div key={k}><small>{k}</small><strong>{v}</strong></div>)}</div>
+    <p className="small">Sebastián te asignará tu grupo y horario. Cuando lo haga, aquí verás también tus evaluaciones, asistencia y avance.</p>
+  </section> : null;
   return <>{data.players.map(p => {
+    const g = groups.find(x => x.id === p.group_id);
     const ev = data.evals.filter(x => x.player_id === p.id), t = ev.find(x => x.kind === 'tecnica'), f = ev.find(x => x.kind === 'fisica');
     const at = data.att.filter(x => x.player_id === p.id), pres = at.filter(x => x.present).length;
     return <section className="panel" key={p.id} style={{ marginTop: 24 }}>
-      <span className="eyebrow">MI PROGRESO</span><h2>{p.full_name}</h2>
+      <span className="eyebrow">MI PERFIL Y PROGRESO</span><h2>{p.full_name}</h2>
+      <div className="profgrid">{[['Categoría', catName(p.category || profile?.category) || 'Por asignar'], ['Grupo', g?.name || 'Por asignar'], ['Horario', g?.schedule || 'Por definir'], ['Nivel / bola', g?.level || profile?.tennis_level || '—']].map(([k, v]) => <div key={k}><small>{k}</small><strong>{v}</strong></div>)}</div>
       <div className="cards stats">{[['Técnica', t ? score100(t.scores) + '/100' : '—'], ['Físico', f ? score100(f.scores) + '/100' : '—'], ['Asistencia', at.length ? Math.round(pres / at.length * 100) + '%' : '—']].map(([l, n]) => <article className="panel" key={l}><div className="price">{n}</div><p>{l}</p></article>)}</div>
       <div className="cols">{[[t, TECH, 'Técnica'], [f, PHYS, 'Físico']].map(([e, items, h]) => <div key={h}><h3>{h}{e ? ` · ${fmt(e.eval_date)}` : ''}</h3>{e ? <>{items.map(i => <div key={i} className="barrow"><span>{i}</span><Bar value={e.scores[i] || 0} /><span>{e.scores[i] || '—'}</span></div>)}{e.comments && <p><em>{e.comments}</em></p>}</> : <p>Sin evaluación todavía.</p>}</div>)}</div>
       {p.levels && Object.keys(p.levels).length > 0 && <><h3>Mis niveles</h3><p className="small">{TECH.filter(k => p.levels[k]).map(k => <span key={k} className="chip">{k}: <strong>{LEVELS[lvl(p, k) - 1]}</strong></span>)}</p></>}
