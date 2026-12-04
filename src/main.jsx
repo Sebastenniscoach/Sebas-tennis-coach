@@ -107,7 +107,7 @@ async function updateBooking(id,status){if(status==='cancelled'&&!window.confirm
   // Si RLS bloquea el UPDATE, Supabase no devuelve error sino 0 filas: avisarlo en vez de decir "actualizada".
   if(!r.error&&!r.data?.length){setNotice('No se aplicó el cambio: revisa la política RLS de UPDATE en bookings para el coach.');return}
   setNotice(r.error?es(r.error.message):status==='confirmed'?'Reservación confirmada.':'Reservación cancelada.');if(!r.error)authRefresh(session)}
-async function closeSlot(id){setBusy(true);const r=await db.from('availability').update({is_available:false}).eq('id',id);setBusy(false);setNotice(r.error?r.error.message:'Horario retirado.');if(!r.error)load()}
+async function closeSlot(id){const sl=slots.find(x=>String(x.id)===String(id));const n=used(id);if(!window.confirm(`¿Retirar el horario ${sl?service(sl.service_id)?.name+' del '+when(sl.starts_at)+' en '+(sl.location||'lugar por definir'):''}?`+(n?`\n\n⚠️ Este horario ya tiene ${n} alumno(s) apartado(s). Su solicitud se conserva, pero el horario dejará de mostrarse para reservar.`:'')))return;setBusy(true);const r=await db.from('availability').update({is_available:false}).eq('id',id);setBusy(false);setNotice(r.error?r.error.message:'Horario retirado.');if(!r.error)load()}
 const service=id=>services.find(x=>String(x.id)===String(id));
 const slotOf=id=>bookedSlots.find(s=>String(s.id)===String(id))||slots.find(s=>String(s.id)===String(id));
 const whenSafe=v=>v?when(v):'Horario no disponible';

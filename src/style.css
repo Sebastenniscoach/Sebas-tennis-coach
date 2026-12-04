@@ -54,3 +54,18 @@ a.mini{padding:4px 10px;margin:0 0 0 6px;font-size:12px;border-radius:6px}
 .news p{white-space:pre-line}
 .rowlink{cursor:pointer}.rowlink:hover td{background:#f4f8ef}
 @media(max-width:600px){.tbl th:nth-child(4),.tbl td:nth-child(4),.tbl th:nth-child(5),.tbl td:nth-child(5){display:none}}
+
+/* Ficha ampliada, niveles, marcas, ejercicios */
+.warn{color:#a0522d;font-weight:600;font-size:13px;margin-left:6px}.good{color:#3b7a2a;font-weight:600}
+.warnbox{background:#fff4ec;border:1px solid #f0c9a8;border-radius:8px;padding:10px 14px;color:#7a3d14}
+.importbox{background:#f7f9f3;border:1px solid #e2e9db;border-radius:10px;padding:16px;margin:12px 0}
+code{background:#eef3e6;padding:1px 5px;border-radius:4px;font-size:13px}
+.up{background:#eef7e1;border-color:#c7df9d}.uprow{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid #d8e8be}
+.lvrow{display:grid;grid-template-columns:110px 1fr auto;gap:10px;align-items:center;margin:10px 0;font-size:14px}
+.ladder{display:flex;gap:4px;flex-wrap:wrap}.ladder button{border:1px solid #cfd9d0;background:#fff;border-radius:6px;padding:7px 9px;font-size:12px;color:#61736a;min-height:36px}
+.ladder .done{background:#e3f0cc;border-color:#c6e884;color:#2b4d3c}.ladder .on{background:#173d32;border-color:#173d32;color:#fff;font-weight:700}
+.chip{display:inline-flex;align-items:center;gap:4px;background:#f1f5ea;border-radius:12px;padding:2px 10px;margin:3px 6px 3px 0;font-size:13px}.chip .textbtn{padding:0 2px;text-decoration:none}
+.excard img{width:calc(100% + 48px);margin:-24px -24px 14px;max-height:220px;object-fit:contain;background:#eef4ed;border-radius:10px 10px 0 0;display:block}
+.exlist{padding-left:20px}.exlist li{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:4px 0;list-style:decimal;display:list-item}
+.exlist li .actions{float:right}.pickrow{display:flex;justify-content:space-between;align-items:center;gap:10px}
+@media(max-width:600px){.lvrow{grid-template-columns:1fr}.ladder button{flex:1 1 30%}}
