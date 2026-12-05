@@ -101,3 +101,8 @@ code{background:#f3efe3;padding:1px 5px;border-radius:4px;font-size:13px}
 .profgrid div{background:#f6efda;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
 .profgrid small{font-size:12px;color:#5d6a80}.profgrid strong{font-size:15px;color:#102a52}
 @media(max-width:600px){.profgrid{grid-template-columns:1fr 1fr}}
+/* Consejos de la Academia */
+.tipfilters{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between;margin-bottom:18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chipbtn{border:1px solid #cdd4df;background:#fff;border-radius:22px;padding:0 16px;min-height:44px;font:inherit;font-size:14px;color:#102a52;cursor:pointer}
+.chipbtn.on{background:#102a52;border-color:#102a52;color:#fff;font-weight:700}
+.parasel{min-width:220px}.tip{position:relative}.tipicon{font-size:30px;display:block;margin-bottom:8px}
