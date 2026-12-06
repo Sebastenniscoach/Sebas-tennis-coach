@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 // Avatar SEBT: lo básico es libre; ropa, accesorios, raqueta, bola y cancha se desbloquean con puntos y constancia.
 export const PIEL = ['#f8d9c0', '#eec19b', '#d9a066', '#b97a48', '#8d5a33', '#5e3a22'];
@@ -204,18 +204,35 @@ const textoDe = n => typeof n === 'string' || typeof n === 'number' ? String(n) 
 export function SebasDice({ id, children, titulo }) {
   const k = 'sebt-tip-' + id;
   const [open, setOpen] = useState(() => { try { return localStorage.getItem(k) !== 'off'; } catch (e) { return true; } });
-  const [habla, setHabla] = useState(false), [voz, setVoz] = useState(false);
+  const [habla, setHabla] = useState(false), [voz, setVoz] = useState(false), audioRef = useRef(null);
   useEffect(() => { if (!open) return; setHabla(true); const t = setTimeout(() => setHabla(false), Math.min(7000, 1500 + textoDe(children).length * 25)); return () => clearTimeout(t); }, [open, id]);
-  useEffect(() => () => { try { if (voz) window.speechSynthesis?.cancel(); } catch (e) {} }, [voz]);
+  useEffect(() => () => { try { audioRef.current?.pause(); window.speechSynthesis?.cancel(); } catch (e) {} }, []);
   const cerrar = () => { parar(); setOpen(false); try { localStorage.setItem(k, 'off'); } catch (e) {} };
   const abrir = () => { setOpen(true); try { localStorage.removeItem(k); } catch (e) {} };
-  function parar() { try { window.speechSynthesis?.cancel(); } catch (e) {} setVoz(false); setHabla(false); }
+  function parar() { try { audioRef.current?.pause(); window.speechSynthesis?.cancel(); } catch (e) {} audioRef.current = null; setVoz(false); setHabla(false); }
   function escuchar() {
-    const ss = window.speechSynthesis; if (!ss) return;
     if (voz) { parar(); return; }
+    // 1) Si existe una grabación real de Sebastián para esta explicación (public/audio/sebas-<id>.mp3), se usa esa.
+    const au = new Audio(`/audio/sebas-${id}.mp3`);
+    au.onended = () => { setVoz(false); setHabla(false); };
+    let fb = false; const usarVoz = () => { if (fb) return; fb = true; hablarConVoz(); };
+    au.onerror = usarVoz;
+    audioRef.current = au;
+    setVoz(true); setHabla(true);
+    au.play().catch(usarVoz);
+  }
+  async function hablarConVoz() {
+    audioRef.current = null;
+    const ss = window.speechSynthesis; if (!ss) { setVoz(false); setHabla(false); return; }
     ss.cancel();
-    const u = new SpeechSynthesisUtterance(textoDe(children)); u.lang = 'es-MX'; u.rate = 1.02;
-    const vs = ss.getVoices(), v = vs.find(x => /es[-_]MX/i.test(x.lang)) || vs.find(x => /^es/i.test(x.lang)); if (v) u.voice = v;
+    let vs = ss.getVoices();
+    if (!vs.length) { await new Promise(r => { ss.onvoiceschanged = r; setTimeout(r, 800); }); vs = ss.getVoices(); }
+    const es = vs.filter(x => /^es/i.test(x.lang));
+    const hombre = /juan|jorge|diego|carlos|pablo|ra[uú]l|enrique|andr[eé]s|[aá]lvaro|gonzalo|miguel|antonio|sergio|male|hombre/i;
+    const v = es.find(x => /mx/i.test(x.lang) && hombre.test(x.name)) || es.find(x => hombre.test(x.name)) || es.find(x => /mx/i.test(x.lang)) || es[0];
+    const u = new SpeechSynthesisUtterance(textoDe(children)); u.lang = v?.lang || 'es-MX'; u.rate = 1;
+    if (v) u.voice = v;
+    u.pitch = v && hombre.test(v.name) ? 1 : 0.7; // si el celular no tiene voz de hombre, se hace más grave
     u.onend = u.onerror = () => { setVoz(false); setHabla(false); };
     setVoz(true); setHabla(true); ss.speak(u);
   }
