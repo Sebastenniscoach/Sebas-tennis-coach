@@ -106,3 +106,151 @@ code{background:#f3efe3;padding:1px 5px;border-radius:4px;font-size:13px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chipbtn{border:1px solid #cdd4df;background:#fff;border-radius:22px;padding:0 16px;min-height:44px;font:inherit;font-size:14px;color:#102a52;cursor:pointer}
 .chipbtn.on{background:#102a52;border-color:#102a52;color:#fff;font-weight:700}
 .parasel{min-width:220px}.tip{position:relative}.tipicon{font-size:30px;display:block;margin-bottom:8px}
+
+/* Reto de saque */
+.rs{margin:0 0 28px}
+.rs-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.rs-head h2{margin:0}
+.rs-stats{margin-left:auto;display:flex;gap:16px;text-align:right}
+.rs-stats span{display:block;font-size:12px;opacity:.75}
+.rs-stats strong{font-family:"Playfair Display",serif;font-size:26px;line-height:1}
+.rs-stage{position:relative;max-width:460px;margin:0 auto;border-radius:22px;overflow:hidden;background:#102a52;touch-action:manipulation;user-select:none;-webkit-user-select:none;cursor:pointer}
+.rs-stage canvas{display:block;width:100%;height:auto;aspect-ratio:3/4}
+.rs-serve{position:absolute;left:14px;top:16px;font-size:12px;font-weight:800;color:#e9b949;pointer-events:none}
+.rs-msg{position:absolute;left:0;right:0;top:14px;text-align:center;font-weight:800;font-size:22px;color:#fff;text-shadow:0 2px 6px #0009;pointer-events:none;min-height:30px}
+.rs-bar{position:relative;height:30px;border-radius:15px;background:#ffffff22;margin:12px 14px 0}
+.rs-zone{position:absolute;top:0;bottom:0;background:#3b9a37;border-radius:10px}
+.rs-zone i{position:absolute;top:0;bottom:0;left:35%;right:35%;background:#7fd46b;border-radius:8px}
+.rs-mark{position:absolute;top:-5px;width:6px;height:40px;margin-left:-3px;border-radius:3px;background:#fff;box-shadow:0 0 0 2px #102a52}
+.rs-hint{color:#cfd8ea;text-align:center;font-size:13px;margin:8px 12px 14px}
+.rs-panel{max-width:460px;margin:14px auto 0;padding:16px;border-radius:18px;background:#fff;border:1px solid #d6deea;color:#102a52}
+.rs-panel h3{margin:0 0 6px}
+.rs-panel p{margin:0 0 10px}
+.rs-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.rs-note{font-size:13px;opacity:.8;margin:8px 0 0}
+.rs-board{list-style:none;margin:0;padding:0}
+.rs-board li{display:flex;padding:9px 12px;border-radius:12px;margin-bottom:6px;background:#eef2f8}
+.rs-board li:first-child{background:#e9b949;font-weight:800}
+.rs-board em{font-style:normal;margin-left:auto;font-family:"Playfair Display",serif;font-size:20px}
+
+/* Zona de retos */
+.rs-mes{margin-left:auto;font-size:13px;font-weight:700;color:#7a6220;background:#f6efda;border-radius:999px;padding:6px 12px}
+.rs-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:460px;margin:0 auto 12px}
+.rs-tabs button{border:1px solid #d6deea;background:#fff;border-radius:12px;padding:10px 12px;text-align:left;font-weight:700;color:#102a52;min-height:48px}
+.rs-tabs button.on{background:#102a52;color:#fff;border-color:#102a52}
+.rs-tabs small{display:block;font-weight:400;font-size:12px;opacity:.8}
+.rs-coach{max-width:460px;margin:0 auto 12px}
+.rs-rhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rs-seg{margin-left:auto;display:flex;border:1px solid #d6deea;border-radius:999px;overflow:hidden}
+.rs-seg button{border:0;background:none;padding:6px 14px;min-height:36px;color:#102a52}
+.rs-seg button.on{background:#102a52;color:#fff}
+.rs-trivia{padding:18px 16px 4px;cursor:default;color:#fff}
+.tv-top{display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:#e9b949}
+.tv-q{color:#fff;font-size:21px;line-height:1.35;margin:14px 0}
+.tv-ops{display:grid;gap:10px}
+.tv-op{border:2px solid #2d5592;background:#1c4580;color:#fff;border-radius:12px;padding:12px 14px;text-align:left;min-height:48px}
+.tv-op.ok{background:#3b7a2a;border-color:#7fd46b}
+.tv-op.bad{background:#8e3f24;border-color:#e08a6b}
+.tv-res{color:#fde68a;font-weight:700;margin:12px 0 0}
+.tv-err{color:#e08a6b;font-size:13px;margin:8px 0 0}
+.tv-next{margin-top:14px;width:100%}
+.rs-champ{margin-bottom:20px;border-left:0;background:#f6efda}
+/* Paquetes, logros, encuesta, privacidad */
+.pk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:8px 0 16px}
+.pk{border:1px solid #e4e7ed;border-radius:12px;padding:14px;background:#fbfcfe}
+.pk.off{opacity:.6}
+.pk-num{margin:6px 0;color:#102a52}.pk-num b{font-family:'Playfair Display',serif;font-size:30px}
+.pk-bar{height:8px;border-radius:4px;background:#e4e7ed;overflow:hidden}.pk-bar i{display:block;height:100%;background:#e9b949}
+.pk-alert{color:#8e3f24;font-weight:700;font-size:13px;margin:6px 0}
+.pk-debe{color:#8e3f24;font-weight:700}
+.lg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin:8px 0 16px}
+.lg{border:1px dashed #cdd4df;border-radius:12px;padding:10px;text-align:center;opacity:.55}
+.lg span{font-size:26px;display:block;filter:grayscale(1)}
+.lg strong{display:block;font-size:14px;color:#102a52}.lg small{font-size:12px;color:#5d6a80}
+.lg.ok{opacity:1;border:1px solid #e9b949;background:#fdf8ea}.lg.ok span{filter:none}
+.enc{margin-top:24px}.enc input{margin:10px 0}
+.stars{display:flex;gap:6px}
+.stars button{border:0;background:none;font-size:32px;line-height:1;color:#cdd4df;min-width:44px;min-height:44px}
+.stars button.on{color:#e9b949}
+.priv{max-width:760px}.priv h3{margin-top:22px}
+.footlink{color:#cfd8e6}
+
+/* Mi zona SEBT */
+.rs-duelo{background:#25d366;color:#fff;border-radius:6px;padding:12px 16px;font-weight:700;text-decoration:none}
+.mz-pts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:6px 0 18px}
+.mz-pts div{background:#102a52;color:#fff;border-radius:12px;padding:12px;text-align:center}
+.mz-pts b{display:block;font-family:'Playfair Display',serif;font-size:28px;color:#e9b949;line-height:1.1}
+.mz-pts span{font-size:12px;color:#cfd8ea}
+.tj-wrap{max-width:320px}
+.tj{border-radius:22px;padding:18px 18px 16px;box-shadow:inset 0 0 0 3px rgba(255,255,255,.5)}
+.tj-top{display:flex;justify-content:space-between;align-items:flex-start}
+.tj-top b{font-family:'Playfair Display',serif;font-size:48px;line-height:1;display:block}
+.tj-top small{display:block;font-weight:800;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.tj-av{font-size:64px;line-height:1;background:none;border:0;padding:0;min-width:64px}
+.tj-name{font-family:'Playfair Display',serif;font-size:26px;font-weight:800;text-align:center;margin:8px 0 10px;border-bottom:1px solid currentColor;padding-bottom:8px}
+.tj-stats{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px}
+.tj-stats div{display:flex;gap:8px;align-items:baseline}
+.tj-stats b{font-size:22px;min-width:32px;text-align:right}.tj-stats span{font-weight:700;font-size:14px}
+.tj-pick{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.tj-pick button{font-size:28px;background:#fff;border:1px solid #d6deea;border-radius:10px;min-width:48px;min-height:48px}
+.mz-day{background:#f6efda;border-radius:12px;padding:14px;margin-bottom:8px}
+.mz-day p{margin:6px 0 10px}
+.mz-ok{color:#3b7a2a;font-weight:700}
+.mz-mis{display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid #e6e9ef;padding:10px 0}
+.mz-mis p{margin:2px 0 0;font-size:13px}
+.mz-foot{margin-top:16px}
+.liga h3{margin-top:0}
+.lg-row{display:grid;grid-template-columns:minmax(0,9em) 1fr auto;gap:10px;align-items:center;margin:8px 0}
+.lg-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lg-bar{height:10px;background:#eef2f8;border-radius:5px;overflow:hidden}.lg-bar i{display:block;height:100%;background:#e9b949}
+@media(max-width:700px){.tj-wrap{max-width:none}}
+.svc-off{opacity:.6}
+
+/* Coach Sebas */
+.sd{display:flex;gap:12px;align-items:flex-end;margin:6px 0 20px;max-width:760px}
+.sd-av{flex:none;width:92px}
+.sd-av svg{border-radius:14px;display:block}
+.sd-bub{position:relative;background:#fff;border:1px solid #e5c77a;border-radius:16px 16px 16px 4px;padding:12px 16px;color:#102a52;font-size:15px;line-height:1.5}
+.sd-t{display:block;color:#7a6220;font-size:13px;letter-spacing:.04em;margin-bottom:4px}
+.sd-bub .textbtn{padding:6px 0 0;font-size:13px}
+.sd-mini{display:inline-flex;align-items:center;gap:6px;border:1px solid #e5c77a;background:#fdf8ea;border-radius:999px;padding:3px 12px 3px 4px;margin:0 0 14px;color:#7a6220;font-weight:700;font-size:13px}
+.sd-face{width:30px;height:30px;border-radius:50%;overflow:hidden;display:inline-flex;justify-content:center;background:#fff}
+.sd-face svg{margin-top:-2px}
+/* Avatar y vestidor */
+.mz-hola{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.mz-hola h2{margin:0}
+.mz-niv{background:#102a52;color:#e9b949;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700}
+.tj-av{background:rgba(255,255,255,.35)!important;border-radius:14px!important;padding:2px!important;min-width:0}
+.vs{display:grid;grid-template-columns:200px minmax(0,1fr);gap:18px;border:1px solid #e5c77a;background:#fdfaf1;border-radius:16px;padding:16px;margin:10px 0 18px}
+.vs-prev{text-align:center}.vs-prev svg{max-width:100%;height:auto}
+.vs h4{margin:12px 0 6px;font-size:14px;color:#102a52}
+.vs-tabs{margin:0 0 6px;width:max-content}
+.vs-sw{display:flex;flex-wrap:wrap;gap:8px}
+.vs-sw button{width:36px;height:36px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #cdd4df}
+.vs-sw button.on{box-shadow:0 0 0 3px #102a52}
+.vs-opts,.vs-cats{display:flex;flex-wrap:wrap;gap:6px}
+.vs-opts button,.vs-cats button{border:1px solid #cdd4df;background:#fff;border-radius:999px;padding:7px 12px;min-height:40px;color:#102a52}
+.vs-opts button.on,.vs-cats button.on{background:#102a52;color:#fff;border-color:#102a52}
+.vs-cats{margin:8px 0}
+.vs-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:8px}
+.vs-items button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;border:1px solid #cdd4df;background:#fff;border-radius:12px;padding:10px;min-height:56px;color:#102a52}
+.vs-items button i{width:22px;height:22px;border-radius:6px;border:1px solid #cdd4df}
+.vs-items button.on{border:2px solid #102a52;background:#eef2f8}
+.vs-items button.lock{opacity:.55;cursor:not-allowed;background:#f3f4f7}
+.vs-items small{font-size:11px;color:#8e3f24}
+/* Duelos */
+.rs-duel-on{max-width:460px;margin:0 auto 10px;background:#fdf8ea;border:1px solid #e5c77a;border-radius:12px;padding:10px 14px;font-weight:700;color:#7a6220}
+.rs-duel{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid #e6e9ef;padding:10px 0}
+.rs-duel em{font-style:normal;font-size:13px}.rs-duel em.win{color:#3b7a2a;font-weight:700}.rs-duel em.lose{color:#8e3f24;font-weight:700}
+.rs-mates{margin-top:12px}.rs-mates label{flex:1 1 180px}
+@media(max-width:700px){.vs{grid-template-columns:1fr}.vs-prev svg{width:150px}}
+/* Sebas habla */
+@keyframes avBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.5px)}}
+@keyframes avWave{0%,100%{transform:rotate(0)}50%{transform:rotate(-14deg)}}
+@keyframes avM1{0%,45%{opacity:1}50%,95%{opacity:0}}
+@keyframes avM2{0%,45%{opacity:0}50%,95%{opacity:1}}
+.av-bob{animation:avBob .9s ease-in-out infinite}
+.av-wave{animation:avWave 1.2s ease-in-out infinite}
+.av-m1{animation:avM1 .32s steps(1) infinite}
+.av-m2{animation:avM2 .32s steps(1) infinite}
+.sd-on{box-shadow:0 0 0 3px rgba(233,185,73,.35)}
+.sd-acts{display:flex;gap:14px;flex-wrap:wrap}

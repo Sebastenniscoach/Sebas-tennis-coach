@@ -2,7 +2,7 @@
 // Si la tabla academy_tips aún no existe o está vacía, se muestran los consejos base.
 import React, { useEffect, useState } from 'react';
 
-const BASE = [
+export const BASE = [
  {
   "tema": "Técnica",
   "para": "Todos",

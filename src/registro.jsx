@@ -49,18 +49,39 @@ export function Registro({ db, session, profileCat, choose, notify }) {
 
 // Editor de categorías para el coach
 export function CategoriasAdmin({ db, notify }) {
-  const [list, setList] = useState(null);
+  const [list, setList] = useState(null), [nueva, setNueva] = useState({ name: '', color: '#102a52' });
   const load = () => db.from('academy_categories').select('*').order('sort').then(({ data, error }) => setList(error ? [] : data || []));
   useEffect(() => { load(); }, []);
   async function save(c) {
     const { id, ...row } = c;
+    if (!String(row.name || '').trim()) { notify('Escribe el nombre de la categoría.'); return; }
     const r = await db.from('academy_categories').update(row).eq('id', id);
     notify(r.error ? 'No se pudo guardar: ' + r.error.message : `${c.name} guardada.`);
+  }
+  async function mover(i, d) {
+    const j = i + d; if (j < 0 || j >= list.length) return;
+    const a = list[i], b = list[j];
+    const r = await Promise.all([db.from('academy_categories').update({ sort: j }).eq('id', a.id), db.from('academy_categories').update({ sort: i }).eq('id', b.id)]);
+    list.forEach((c, k) => { if (k !== i && k !== j && c.sort !== k) db.from('academy_categories').update({ sort: k }).eq('id', c.id); });
+    notify(r.some(x => x.error) ? 'No se pudo cambiar el orden.' : 'Orden actualizado.'); load();
+  }
+  async function agregar(e) {
+    e.preventDefault();
+    const name = nueva.name.trim(); if (!name) { notify('Escribe el nombre de la categoría.'); return; }
+    let code = name.normalize('NFD').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 12) || 'CAT';
+    while (list.some(c => c.code === code)) code = code.slice(0, 10) + Math.floor(Math.random() * 90 + 10);
+    const r = await db.from('academy_categories').insert({ code, name, color: nueva.color, sort: list.length, requirements: '' });
+    notify(r.error ? 'No se pudo agregar: ' + r.error.message : `Categoría ${name} agregada. Escribe sus requisitos.`); if (!r.error) { setNueva({ name: '', color: '#102a52' }); load(); }
+  }
+  async function borrar(c) {
+    if (!window.confirm(`¿Borrar la categoría "${c.name}"? Los alumnos que la tengan asignada conservarán el código "${c.code}" hasta que les asignes otra.`)) return;
+    const r = await db.from('academy_categories').delete().eq('id', c.id);
+    notify(r.error ? 'No se pudo borrar: ' + r.error.message : `Categoría ${c.name} borrada.`); load();
   }
   if (list === null) return <section className="panel"><p>Cargando categorías…</p></section>;
   if (!list.length) return <section className="panel"><p>Ejecuta <strong>supabase/mejoras_v3_2026-12.sql</strong> en Supabase para editar las categorías.</p></section>;
   return <section className="panel"><h2>Categorías y requisitos</h2>
-    <p className="small">Escribe un requisito por renglón. Los alumnos los ven en la pestaña Registro.</p>
+    <p className="small">Cambia el nombre, el color, el orden y los requisitos (uno por renglón). Toca Guardar en cada categoría. Los alumnos las ven en la pestaña Registro.</p>
     {list.map((c, i) => <div className="entry" key={c.id}>
       <div className="grid3">
         <label>Nombre<input value={c.name} onChange={e => { const l = [...list]; l[i] = { ...c, name: e.target.value }; setList(l); }} /></label>
@@ -68,7 +89,13 @@ export function CategoriasAdmin({ db, notify }) {
         <label>Código<input value={c.code} disabled /></label>
       </div>
       <label>Requisitos<textarea rows="4" value={reqList(c.requirements).join('\n')} onChange={e => { const l = [...list]; l[i] = { ...c, requirements: e.target.value }; setList(l); }} /></label>
-      <div className="actions"><button className="primary" onClick={() => save(list[i])}>Guardar {c.name}</button></div>
+      <div className="actions"><button className="primary" onClick={() => save(list[i])}>Guardar {c.name}</button><button className="outline" onClick={() => mover(i, -1)} disabled={i === 0} aria-label="Subir">↑ Subir</button><button className="outline" onClick={() => mover(i, 1)} disabled={i === list.length - 1} aria-label="Bajar">↓ Bajar</button><button className="textbtn" onClick={() => borrar(c)}>Borrar</button></div>
     </div>)}
+    <h3>Agregar categoría</h3>
+    <form onSubmit={agregar} className="grid3">
+      <label>Nombre<input required value={nueva.name} onChange={e => setNueva({ ...nueva, name: e.target.value })} placeholder="Ej. Pre-competencia" /></label>
+      <label>Color<input type="color" value={nueva.color} onChange={e => setNueva({ ...nueva, color: e.target.value })} /></label>
+      <div className="actions"><button className="primary">Agregar categoría</button></div>
+    </form>
   </section>;
 }

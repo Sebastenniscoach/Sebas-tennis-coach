@@ -1,6 +1,7 @@
 // Módulo Academia: gestión deportiva para el coach y "Mi progreso" para el alumno.
 // Requiere ejecutar supabase/academia_2026-12.sql. Si las tablas no existen, se muestra un aviso.
 import React, { useEffect, useMemo, useState } from 'react';
+import { PaquetesCoach, PaquetesAlumno, VideosCoach, VideosAlumno, Logros } from './extras.jsx';
 import { Ejercicios } from './ejercicios.jsx';
 import { CategoriasAdmin, useCategories } from './registro.jsx';
 import { KINDS } from './noticias.jsx';
@@ -208,7 +209,7 @@ function Ficha({ db, notify, player, groups, accounts, groupName, back }) {
       {p.phone && <a href={waReport(p, groupName(p.group_id), lastT, lastF, attSum)} target="_blank" rel="noopener noreferrer">📲 Enviar reporte por WhatsApp</a>}
     </div></div>
     {p.injuries && <p className="warnbox">⚠️ <strong>Molestias / lesiones:</strong> {p.injuries}</p>}
-    <div className="subtabs">{['Datos', 'Reporte técnico', 'Reporte físico', 'Niveles', 'Marcas', 'Asistencia', 'Torneos'].map(t => <button key={t} className={tab === t ? 'selected' : ''} onClick={() => setTab(t)}>{t}</button>)}</div>
+    <div className="subtabs">{['Datos', 'Reporte técnico', 'Reporte físico', 'Niveles', 'Marcas', 'Asistencia', 'Torneos', 'Paquetes y pagos', 'Videos'].map(t => <button key={t} className={tab === t ? 'selected' : ''} onClick={() => setTab(t)}>{t}</button>)}</div>
     {tab === 'Datos' && <form onSubmit={save} className="grid2">
       <label>Nombre completo<input required value={p.full_name} onChange={e => setP({ ...p, full_name: e.target.value })} /></label>
       <label>Fecha de nacimiento<input type="date" value={p.birth_date || ''} onChange={e => setP({ ...p, birth_date: e.target.value })} /></label>
@@ -228,6 +229,8 @@ function Ficha({ db, notify, player, groups, accounts, groupName, back }) {
     {tab === 'Niveles' && <Niveles db={db} notify={notify} p={p} setP={setP} />}
     {tab === 'Marcas' && <Marcas db={db} notify={notify} player={p} />}
     {tab === 'Asistencia' && (att.length ? <table className="tbl"><thead><tr><th>Fecha</th><th>Tipo</th><th>Estado</th></tr></thead><tbody>{att.map(a => <tr key={a.id}><td>{fmt(a.session_date)}</td><td>{a.kind === 'fisico' ? 'Físico' : 'Tenis'}</td><td>{a.present ? 'Asistió' : 'Faltó'}</td></tr>)}</tbody></table> : <p>Sin registros de asistencia.</p>)}
+    {tab === 'Paquetes y pagos' && <PaquetesCoach db={db} notify={notify} player={p} />}
+    {tab === 'Videos' && <VideosCoach db={db} notify={notify} player={p} />}
     {tab === 'Torneos' && (res.length ? res.map(r => <div className="entry" key={r.id}><strong>{r.academy_tournaments?.name}</strong><p>{fmt(r.academy_tournaments?.start_date)} · {r.round_reached || '—'} · {r.wins}G–{r.losses}P{r.comments ? ' · ' + r.comments : ''}</p></div>) : <p>Sin torneos registrados.</p>)}
   </section>;
 }
@@ -567,6 +570,9 @@ export function MiProgreso({ db, session, profile }) {
       {p.levels && Object.keys(p.levels).length > 0 && <><h3>Mis niveles</h3><p className="small">{TECH.filter(k => p.levels[k]).map(k => <span key={k} className="chip">{k}: <strong>{LEVELS[lvl(p, k) - 1]}</strong></span>)}</p></>}
       {(() => { const mk = data.marks.filter(x => x.player_id === p.id), ts = [...new Set(mk.map(x => x.test))]; return ts.length ? <><h3>Mis marcas</h3>{ts.map(t => <MarkCard key={t} rows={mk.filter(x => x.test === t)} />)}</> : null; })()}
       {data.res.filter(x => x.player_id === p.id).length > 0 && <><h3>Mis torneos</h3>{data.res.filter(x => x.player_id === p.id).map(x => <p key={x.id} className="small">{x.academy_tournaments?.name} · {x.round_reached || '—'} · {x.wins}G–{x.losses}P</p>)}</>}
+      <PaquetesAlumno db={db} player={p} />
+      <Logros att={at} evals={ev} res={data.res.filter(x => x.player_id === p.id)} score={score100} />
+      <VideosAlumno db={db} player={p} />
       {data.next.length > 0 && <><h3>Próximos torneos</h3>{data.next.map(x => <p key={x.id} className="small">{fmt(x.start_date)} · {x.name}{x.location ? ' · ' + x.location : ''}</p>)}</>}
     </section>;
   })}</>;
