@@ -484,6 +484,20 @@ function Torneos({ db, notify, players, accounts }) {
   async function toggleSignup(t) { const x = await db.from('academy_tournaments').update({ signup_open: t.signup_open === false }).eq('id', t.id); notify(x.error ? x.error.message : t.signup_open === false ? 'Inscripciones abiertas.' : 'Inscripciones cerradas.'); load(); }
   useEffect(() => { load(); }, []);
   const stats = useMemo(() => { const w = res.reduce((a, b) => a + (b.wins || 0), 0), l = res.reduce((a, b) => a + (b.losses || 0), 0); return { w, l, pct: w + l ? Math.round(w / (w + l) * 100) : 0, titles: res.filter(x => x.round_reached === 'Campeón').length }; }, [res]);
+  const [ed, setEd] = useState(null);
+  async function saveT(e) {
+    e.preventDefault();
+    const { id, ...row } = ed; const v = { name: row.name, kind: row.kind, start_date: row.start_date, end_date: row.end_date || null, location: row.location || null, category: row.category || null, notes: row.notes || null };
+    let x = await db.from('academy_tournaments').update(v).eq('id', id);
+    if (x.error && /notes/.test(x.error.message)) { const { notes, ...w } = v; x = await db.from('academy_tournaments').update(w).eq('id', id); }
+    notify(x.error ? 'No se pudo guardar: ' + x.error.message : 'Evento actualizado.'); if (!x.error) { setEd(null); load(); }
+  }
+  async function delT(t) {
+    const nr = res.filter(x => x.tournament_id === t.id).length, ne = ent.filter(x => x.tournament_id === t.id).length;
+    if (!window.confirm(`¿Quitar "${t.name}" del calendario?${nr || ne ? `\n\nTambién se borrarán ${nr} resultado(s) y ${ne} inscripción(es) de este evento.` : ''}\n\nEsta acción no se puede deshacer.`)) return;
+    const x = await db.from('academy_tournaments').delete().eq('id', t.id);
+    notify(x.error ? 'No se pudo quitar: ' + x.error.message : `"${t.name}" se quitó del calendario.`); if (!x.error) load();
+  }
   async function addT(e) { e.preventDefault(); let x = await db.from('academy_tournaments').insert({ ...f, end_date: f.end_date || null }); if (x.error && /kind/.test(x.error.message)) { const { kind, ...rest } = f; x = await db.from('academy_tournaments').insert({ ...rest, end_date: f.end_date || null }); } notify(x.error ? x.error.message : 'Agregado al calendario.'); if (!x.error) { setF({ ...f, name: '', location: '', category: '' }); load(); } }
   async function addR(e) { e.preventDefault(); const x = await db.from('academy_tournament_results').insert({ ...r, tournament_id: Number(r.tournament_id), player_id: Number(r.player_id), wins: Number(r.wins), losses: Number(r.losses) }); notify(x.error ? x.error.message : 'Resultado registrado.'); if (!x.error) { setR({ ...r, player_id: '', round_reached: '', wins: 0, losses: 0, comments: '' }); load(); } }
   const pname = id => players.find(p => p.id === id)?.full_name || 'Jugador';
@@ -506,7 +520,16 @@ function Torneos({ db, notify, players, accounts }) {
     </div>
     <section className="panel"><h2>📅 Calendario</h2>
       {[['Próximos', upcoming], ['Anteriores', past]].map(([h, arr]) => arr.length ? <div key={h}><h3>{h}</h3>{arr.map(t => { const rr = res.filter(x => x.tournament_id === t.id); const k = KINDS[t.kind] ? t.kind : 'interno', ee = ent.filter(x => x.tournament_id === t.id && x.status !== 'cancelado');
-        return <div className="entry" key={t.id}><span className="kindtag" style={{ background: KINDS[k].color }}>{KINDS[k].label}</span> <strong>{t.name}</strong><p>{fmt(t.start_date)}{t.end_date && t.end_date !== t.start_date ? ' – ' + fmt(t.end_date) : ''}{t.location ? ' · ' + t.location : ''}{t.category ? ' · ' + t.category : ''}</p>{rr.map(x => <p key={x.id} className="small">• {pname(x.player_id)}: {x.round_reached || '—'} · {x.wins}G–{x.losses}P</p>)}
+        if (ed?.id === t.id) return <form className="entry" key={t.id} onSubmit={saveT}>
+          <label>Nombre<input required value={ed.name || ''} onChange={e => setEd({ ...ed, name: e.target.value })} /></label>
+          <label>Tipo (color en el calendario)<select value={KINDS[ed.kind] ? ed.kind : 'interno'} onChange={e => setEd({ ...ed, kind: e.target.value })}>{Object.entries(KINDS).map(([kk, v]) => <option key={kk} value={kk}>{v.label}</option>)}</select></label>
+          <div className="grid2"><label>Inicio<input type="date" required value={ed.start_date || ''} onChange={e => setEd({ ...ed, start_date: e.target.value })} /></label><label>Fin<input type="date" value={ed.end_date || ''} onChange={e => setEd({ ...ed, end_date: e.target.value })} /></label></div>
+          <div className="grid2"><label>Sede<input value={ed.location || ''} onChange={e => setEd({ ...ed, location: e.target.value })} /></label><label>Categoría<input value={ed.category || ''} onChange={e => setEd({ ...ed, category: e.target.value })} /></label></div>
+          <label>Notas (se ven en Noticias)<input value={ed.notes || ''} onChange={e => setEd({ ...ed, notes: e.target.value })} placeholder="Ej. Inscripciones hasta el 11 de diciembre" /></label>
+          <div className="actions"><button className="primary">Guardar cambios</button><button type="button" className="outline" onClick={() => setEd(null)}>Cancelar</button></div>
+        </form>;
+        return <div className="entry" key={t.id}><span className="kindtag" style={{ background: KINDS[k].color }}>{KINDS[k].label}</span> <strong>{t.name}</strong><p>{fmt(t.start_date)}{t.end_date && t.end_date !== t.start_date ? ' – ' + fmt(t.end_date) : ''}{t.location ? ' · ' + t.location : ''}{t.category ? ' · ' + t.category : ''}</p>{t.notes && <p className="small">{t.notes}</p>}{rr.map(x => <p key={x.id} className="small">• {pname(x.player_id)}: {x.round_reached || '—'} · {x.wins}G–{x.losses}P</p>)}
+        <div className="actions"><button type="button" className="outline" onClick={() => setEd({ ...t })}>✏️ Editar</button><button type="button" className="textbtn" onClick={() => delT(t)}>🗑️ Quitar del calendario</button></div>
         {k === 'interno' && <p className="small"><strong>Inscritos ({ee.filter(x => x.status === 'inscrito').length}):</strong> {ee.filter(x => x.status === 'inscrito').map(x => aname(x.profile_id)).join(', ') || 'nadie aún'} · <button className="textbtn" onClick={() => toggleSignup(t)}>{t.signup_open === false ? 'Abrir inscripciones' : 'Cerrar inscripciones'}</button></p>}
         {(k === 'anual' || k === 'nacional') && <p className="small"><strong>Asistirán ({ee.filter(x => x.status === 'asistira').length}):</strong> {ee.filter(x => x.status === 'asistira').map(x => aname(x.profile_id)).join(', ') || '—'}{ee.some(x => x.status === 'no_asistira') ? ` · No asistirán: ${ee.filter(x => x.status === 'no_asistira').map(x => aname(x.profile_id)).join(', ')}` : ''}</p>}
         </div>; })}</div> : null)}

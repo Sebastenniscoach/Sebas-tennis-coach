@@ -94,7 +94,7 @@ export function NoticiasPublic({ db, session, coach, notify, fallback }) {
       {upcoming.map(t => { const k = kindOf(t), e = mine(t.id), externo = k === 'anual' || k === 'nacional';
         return <div className="entry tourrow" key={t.id}>
           <span className="kindtag" style={{ background: KINDS[k].color }}>{KINDS[k].label}</span>
-          <div className="tourinfo"><strong>{t.name}</strong><p>{fmt(t.start_date)}{t.end_date && t.end_date !== t.start_date ? ' – ' + fmt(t.end_date) : ''}{t.location ? ' · ' + t.location : ''}{t.category ? ' · ' + t.category : ''}</p>{e && <p className="small"><strong>{ESTADO[e.status]}</strong></p>}</div>
+          <div className="tourinfo"><strong>{t.name}</strong><p>{fmt(t.start_date)}{t.end_date && t.end_date !== t.start_date ? ' – ' + fmt(t.end_date) : ''}{t.location ? ' · ' + t.location : ''}{t.category ? ' · ' + t.category : ''}</p>{t.notes && <p className="small">{t.notes}</p>}{e && <p className="small"><strong>{ESTADO[e.status]}</strong></p>}</div>
           {!coach && <div className="actions">
             {k === 'interno' && t.signup_open !== false && (e?.status === 'inscrito'
               ? <button className="outline" onClick={() => setEntry(t, 'cancelado')}>Cancelar inscripción</button>
