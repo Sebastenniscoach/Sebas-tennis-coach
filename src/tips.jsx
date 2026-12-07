@@ -143,13 +143,24 @@ export function Tips({ db }) {
 
 export function TipsAdmin({ db, notify }) {
   const blank = { tema: 'Técnica', para: 'Todos', title: '', body: '', video_url: '' };
-  const [f, setF] = useState(blank), [list, setList] = useState(null), [ready, setReady] = useState(true);
+  const [f, setF] = useState(blank), [list, setList] = useState(null), [ready, setReady] = useState(true), [ed, setEd] = useState(null);
   const load = () => db.from('academy_tips').select('*').order('sort').order('id').then(({ data, error }) => { if (missing(error)) setReady(false); setList(data || []); });
   useEffect(() => { load(); }, []);
   async function add(e) {
     e.preventDefault();
     const r = await db.from('academy_tips').insert({ ...f, video_url: f.video_url || null, sort: (list?.length || 0) + 1 });
     notify(r.error ? 'No se pudo guardar: ' + r.error.message : 'Consejo publicado en la pestaña Academia.'); if (!r.error) { setF(blank); load(); }
+  }
+  async function save(e) {
+    e.preventDefault();
+    const r = await db.from('academy_tips').update({ tema: ed.tema, para: ed.para, title: ed.title.trim(), body: ed.body.trim(), video_url: ed.video_url || null }).eq('id', ed.id);
+    notify(r.error ? 'No se pudo guardar: ' + r.error.message : 'Consejo actualizado.'); if (!r.error) { setEd(null); load(); }
+  }
+  async function mover(i, d) {
+    const j = i + d; if (j < 0 || j >= list.length) return;
+    const l = [...list]; [l[i], l[j]] = [l[j], l[i]]; setList(l);
+    await Promise.all(l.map((t, k) => t.sort !== k + 1 ? db.from('academy_tips').update({ sort: k + 1 }).eq('id', t.id) : null));
+    load();
   }
   async function toggle(t) { await db.from('academy_tips').update({ published: !t.published }).eq('id', t.id); load(); }
   async function del(t) { if (!window.confirm(`¿Borrar el consejo "${t.title}"?`)) return; await db.from('academy_tips').delete().eq('id', t.id); load(); }
@@ -163,8 +174,16 @@ export function TipsAdmin({ db, notify }) {
       <label>Video (opcional: link de YouTube, Instagram o TikTok)<input type="url" value={f.video_url} onChange={e => setF({ ...f, video_url: e.target.value })} placeholder="https://…" /></label>
       <button className="primary">Publicar consejo</button></form></section>
     <section className="panel"><h2>Consejos ({list?.length || 0})</h2>
-      {list === null ? <p>Cargando…</p> : list.map(t => <div className="entry" key={t.id}><strong>{ICON[t.tema]} {t.title}</strong><p>{t.tema} · {t.para} · {t.published ? 'Visible' : 'Oculto'}</p>
-        <div className="actions"><button className="textbtn" onClick={() => toggle(t)}>{t.published ? 'Ocultar' : 'Mostrar'}</button><button className="textbtn" onClick={() => del(t)}>Borrar</button></div></div>)}
+      <p className="small">Toca <strong>Editar</strong> para cambiar el texto de cualquier consejo. El orden de esta lista es el que ven los alumnos.</p>
+      {list === null ? <p>Cargando…</p> : list.map((t, i) => ed?.id === t.id ? <form className="entry" key={t.id} onSubmit={save}>
+        <div className="grid2"><label>Tema<select value={ed.tema} onChange={e => setEd({ ...ed, tema: e.target.value })}>{TEMAS.map(x => <option key={x}>{x}</option>)}</select></label>
+          <label>Para<select value={ed.para} onChange={e => setEd({ ...ed, para: e.target.value })}>{PARA.map(x => <option key={x}>{x}</option>)}</select></label></div>
+        <label>Título<input required maxLength={80} value={ed.title} onChange={e => setEd({ ...ed, title: e.target.value })} /></label>
+        <label>Consejo<textarea required rows="4" value={ed.body} onChange={e => setEd({ ...ed, body: e.target.value })} /></label>
+        <label>Video (opcional)<input type="url" value={ed.video_url || ''} onChange={e => setEd({ ...ed, video_url: e.target.value })} placeholder="https://…" /></label>
+        <div className="actions"><button className="primary">Guardar cambios</button><button type="button" className="outline" onClick={() => setEd(null)}>Cancelar</button></div>
+      </form> : <div className="entry" key={t.id}><strong>{ICON[t.tema]} {t.title}</strong><p>{t.tema} · {t.para} · {t.published ? 'Visible' : 'Oculto'}</p><p className="small">{t.body}</p>
+        <div className="actions"><button className="outline" onClick={() => setEd({ ...t })}>✏️ Editar</button><button className="textbtn" onClick={() => mover(i, -1)} disabled={i === 0}>↑</button><button className="textbtn" onClick={() => mover(i, 1)} disabled={i === list.length - 1}>↓</button><button className="textbtn" onClick={() => toggle(t)}>{t.published ? 'Ocultar' : 'Mostrar'}</button><button className="textbtn" onClick={() => del(t)}>Borrar</button></div></div>)}
     </section>
   </div>;
 }
