@@ -58,7 +58,7 @@ function waReport(p, group, tech, phys, att) {
   if (tech) lines.push(`\n*Técnica* (${fmt(tech.eval_date)}) · ${score100(tech.scores)}/100`, ...Object.entries(tech.scores).map(([k, v]) => `• ${k}: ${v}/5`), tech.comments ? `Comentarios: ${tech.comments}` : null);
   if (phys) lines.push(`\n*Físico* (${fmt(phys.eval_date)}) · ${score100(phys.scores)}/100`, ...Object.entries(phys.scores).map(([k, v]) => `• ${k}: ${v}/5`), phys.comments ? `Comentarios: ${phys.comments}` : null);
   if (att.total) lines.push(`\nAsistencia: ${att.present}/${att.total} (${Math.round((att.present / att.total) * 100)}%)`);
-  lines.push('\n— Sebas Tennis Coach');
+  lines.push('\n— SEBT Tennis Coach');
   return `https://wa.me/${phoneDigits(p.phone)}?text=${encodeURIComponent(lines.filter(Boolean).join('\n'))}`;
 }
 
@@ -97,7 +97,7 @@ export function Academia({ db, notify }) {
   const ups = proposals(players, tech);
   return <>
     {ups.length > 0 && sub === 'Jugadores' && !sel && <section className="panel bday up"><strong>⬆️ Propuestas de subida de nivel</strong>{ups.map(({ p, k, from }) => <div key={p.id + k} className="uprow"><span><strong>{p.full_name}</strong> · {k}: {LEVELS[from - 1]} → <strong>{LEVELS[from]}</strong> <small>(4 o más en sus 2 últimas evaluaciones)</small></span><span className="actions"><button onClick={() => decide(p, k, true)}>Subir de nivel</button><button className="outline" onClick={() => decide(p, k, false)}>Ahora no</button></span></div>)}</section>}
-    {birthdays.length > 0 && <section className="panel bday"><strong>🎂 Cumpleaños esta semana</strong>{birthdays.map(({ p, d }) => <p key={p.id}>{p.full_name} · {d === 0 ? '¡hoy!' : `en ${d} día${d > 1 ? 's' : ''}`} · cumple {age(p.birth_date) + (d === 0 ? 0 : 1)} años {p.phone && <a className="mini" href={`https://wa.me/${phoneDigits(p.phone)}?text=${encodeURIComponent(`🎾🎂 ¡Feliz cumpleaños, ${p.full_name.split(' ')[0]}! Te desea Sebas Tennis Coach.`)}`} target="_blank" rel="noopener noreferrer">Felicitar</a>}</p>)}</section>}
+    {birthdays.length > 0 && <section className="panel bday"><strong>🎂 Cumpleaños esta semana</strong>{birthdays.map(({ p, d }) => <p key={p.id}>{p.full_name} · {d === 0 ? '¡hoy!' : `en ${d} día${d > 1 ? 's' : ''}`} · cumple {age(p.birth_date) + (d === 0 ? 0 : 1)} años {p.phone && <a className="mini" href={`https://wa.me/${phoneDigits(p.phone)}?text=${encodeURIComponent(`🎾🎂 ¡Feliz cumpleaños, ${p.full_name.split(' ')[0]}! Te desea SEBT Tennis Coach.`)}`} target="_blank" rel="noopener noreferrer">Felicitar</a>}</p>)}</section>}
     <div className="subtabs">{['Jugadores', 'Asistencia', 'Ranking', 'Ejercicios', 'Plan de trabajo', 'Torneos', 'Grupos', 'Categorías'].map(t => <button key={t} className={sub === t ? 'selected' : ''} onClick={() => { setSub(t); setSel(null); }}>{t}</button>)}</div>
     {sub === 'Jugadores' && (sel
       ? <Ficha db={db} notify={notify} player={sel} groups={groups} accounts={accounts} groupName={groupName} back={() => { setSel(null); loadBase(); }} />

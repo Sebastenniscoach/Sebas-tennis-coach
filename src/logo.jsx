@@ -1,4 +1,4 @@
-// Logo oficial Sebas Tennis Coach: bola S dorada e insignia "SEBT • TENNIS COACH" (azul marino y oro).
+// Logo oficial SEBT Tennis Coach: bola S dorada e insignia "SEBT • TENNIS COACH" (azul marino y oro).
 import React from 'react';
 
 export const NAVY = '#102a52';
@@ -23,7 +23,7 @@ export function BolaS({ size = 40, id = 'bolas', ring = true, title }) {
 }
 
 // Insignia circular completa con el nombre alrededor.
-export function Insignia({ size = 220, id = 'insignia', title = 'Sebas Tennis Coach' }) {
+export function Insignia({ size = 220, id = 'insignia', title = 'SEBT Tennis Coach' }) {
   return <svg width={size} height={size} viewBox="0 0 200 200" role="img" aria-label={title}>
     <defs>
       <Gold id={id} />
