@@ -1,7 +1,7 @@
 {
-  "name": "Sebas Tennis Coach",
-  "short_name": "Sebas Tennis",
-  "description": "Clases de tenis, reservas y seguimiento de jugadores con Sebas Tennis Coach",
+  "name": "SEBT Tennis Coach",
+  "short_name": "SEBT",
+  "description": "Clases de tenis, reservas y seguimiento de jugadores con SEBT Tennis Coach",
   "lang": "es-MX",
   "start_url": "/",
   "scope": "/",
