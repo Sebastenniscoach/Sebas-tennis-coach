@@ -88,35 +88,75 @@ export function PaquetesAlumno({ db, player }) {
 }
 
 // ---------- Videos de corrección ----------
+// Muestra el video dentro de la app: archivos subidos, YouTube o Google Drive; otro link se abre aparte.
+function embedDe(url) {
+  const u = String(url || '');
+  const yt = u.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/))([\w-]{6,})/);
+  if (yt) return { tipo: 'iframe', src: 'https://www.youtube.com/embed/' + yt[1] };
+  const dr = u.match(/drive\.google\.com\/file\/d\/([\w-]+)/);
+  if (dr) return { tipo: 'iframe', src: 'https://drive.google.com/file/d/' + dr[1] + '/preview' };
+  if (/\.(mp4|mov|webm|3gp)(\?|$)/i.test(u) || /\/storage\/v1\/object\/public\/videos\//.test(u)) return { tipo: 'video', src: u };
+  return null;
+}
+function Reproductor({ v }) {
+  const e = embedDe(v.url);
+  if (!e) return <a href={v.url} target="_blank" rel="noopener noreferrer">Ver video ↗</a>;
+  return e.tipo === 'video' ? <video src={e.src} controls playsInline preload="metadata" /> : <iframe src={e.src} title={v.title} allow="encrypted-media; picture-in-picture" allowFullScreen />;
+}
 export function VideosCoach({ db, notify, player }) {
-  const [rows, setRows] = useState(null), [falta, setFalta] = useState(false), [f, setF] = useState({ title: '', url: '', comment: '' });
+  const [rows, setRows] = useState(null), [falta, setFalta] = useState(false), [f, setF] = useState({ title: '', url: '', comment: '' }), [file, setFile] = useState(null), [subiendo, setSubiendo] = useState(false);
   async function load() { const r = await db.from('academy_videos').select('*').eq('player_id', player.id).order('created_at', { ascending: false }); if (faltaTabla(r.error)) { setFalta(true); setRows([]); return; } setRows(r.data || []); }
   useEffect(() => { load(); }, [player.id]);
   async function add(e) {
     e.preventDefault();
-    if (!/^https:\/\//i.test(f.url.trim())) { notify('El link debe empezar con https:// (YouTube o Google Drive).'); return; }
-    const r = await db.from('academy_videos').insert({ player_id: player.id, title: f.title, url: f.url.trim(), comment: f.comment || null });
-    notify(r.error ? 'No se pudo guardar: ' + r.error.message : 'Video agregado. El alumno ya lo ve en su perfil.'); if (!r.error) { setF({ title: '', url: '', comment: '' }); load(); }
+    let url = f.url.trim();
+    if (file) {
+      if (file.size > 50 * 1024 * 1024) { notify('El video pesa más de 50 MB. Grábalo más corto (unos 30 segundos) o súbelo a YouTube y pega el link.'); return; }
+      setSubiendo(true);
+      const ext = (file.name.split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g, '') || 'mp4';
+      const path = `jugador-${player.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+      const up = await db.storage.from('videos').upload(path, file, { contentType: file.type || 'video/mp4', upsert: false });
+      setSubiendo(false);
+      if (up.error) { notify(/bucket|not found/i.test(up.error.message) ? 'Primero ejecuta el SQL 6-mejoras_v8 en Supabase (crea el espacio para videos).' : 'No se pudo subir: ' + up.error.message); return; }
+      url = db.storage.from('videos').getPublicUrl(path).data.publicUrl;
+    } else if (!/^https:\/\//i.test(url)) { notify('Elige un video del celular o pega un link que empiece con https://'); return; }
+    const r = await db.from('academy_videos').insert({ player_id: player.id, title: f.title, url, comment: f.comment || null });
+    notify(r.error ? 'No se pudo guardar: ' + r.error.message : 'Video agregado. El alumno ya lo ve en su perfil.'); if (!r.error) { setF({ title: '', url: '', comment: '' }); setFile(null); load(); }
   }
-  async function del(v) { if (!window.confirm(`¿Quitar el video "${v.title}"?`)) return; const r = await db.from('academy_videos').delete().eq('id', v.id); notify(r.error ? r.error.message : 'Video quitado.'); load(); }
+  async function del(v) {
+    if (!window.confirm(`¿Quitar el video "${v.title}"?`)) return;
+    const r = await db.from('academy_videos').delete().eq('id', v.id);
+    const m = String(v.url).match(/\/storage\/v1\/object\/public\/videos\/(.+)$/);
+    if (!r.error && m) await db.storage.from('videos').remove([decodeURIComponent(m[1])]);
+    notify(r.error ? r.error.message : 'Video quitado.'); load();
+  }
   if (rows === null) return <p>Cargando…</p>;
   if (falta) return AVISO_SQL;
   return <div>
-    <p className="small">Sube el video a YouTube como "No listado" o a Google Drive (compartido con "cualquier persona con el enlace") y pega aquí el link.</p>
+    <p className="small">Graba el golpe con el celular y súbelo aquí (máximo 50 MB, unos 30 a 60 segundos). También puedes pegar un link de YouTube o Google Drive.</p>
     <form onSubmit={add} className="grid2">
       <label>Título<input required value={f.title} onChange={e => setF({ ...f, title: e.target.value })} placeholder="Ej. Saque · 5 de diciembre" /></label>
-      <label>Link del video<input required type="url" value={f.url} onChange={e => setF({ ...f, url: e.target.value })} placeholder="https://youtu.be/…" /></label>
+      <label>Video del celular<input type="file" accept="video/*" onChange={e => setFile(e.target.files?.[0] || null)} /></label>
+      {!file && <label>…o link del video<input type="url" value={f.url} onChange={e => setF({ ...f, url: e.target.value })} placeholder="https://youtu.be/…" /></label>}
       <label>Corrección o comentario<input value={f.comment} onChange={e => setF({ ...f, comment: e.target.value })} placeholder="Ej. Lanza la pelota más adelante" /></label>
-      <div className="actions"><button className="primary">Agregar video</button></div>
+      <div className="actions"><button className="primary" disabled={subiendo}>{subiendo ? 'Subiendo video…' : 'Agregar video'}</button></div>
     </form>
     {rows.length ? rows.map(v => <div className="entry" key={v.id}><strong>🎬 {v.title}</strong><p>{fmt(v.created_at)}{v.comment ? ' · ' + v.comment : ''}</p><div className="actions"><a href={v.url} target="_blank" rel="noopener noreferrer">Ver video ↗</a><button className="textbtn" onClick={() => del(v)}>Quitar</button></div></div>) : <p>Sin videos todavía.</p>}
   </div>;
 }
 export function VideosAlumno({ db, player }) {
-  const [rows, setRows] = useState([]);
+  const [rows, setRows] = useState([]), [ver, setVer] = useState(null), [cmp, setCmp] = useState([]);
   useEffect(() => { db.from('academy_videos').select('*').eq('player_id', player.id).order('created_at', { ascending: false }).then(r => setRows(r.error ? [] : r.data || [])); }, [player.id]);
   if (!rows.length) return null;
-  return <><h3>Videos de corrección</h3>{rows.map(v => <div className="entry" key={v.id}><strong>🎬 {v.title}</strong><p>{fmt(v.created_at)}{v.comment ? ' · ' + v.comment : ''}</p><a href={v.url} target="_blank" rel="noopener noreferrer">Ver video ↗</a></div>)}</>;
+  const toggle = id => setCmp(c => c.includes(id) ? c.filter(x => x !== id) : [...c, id].slice(-2));
+  const par = cmp.map(id => rows.find(v => v.id === id)).filter(Boolean).sort((a, b) => a.created_at < b.created_at ? -1 : 1);
+  return <><h3>Videos de corrección</h3>
+    {rows.length > 1 && <p className="small">Marca dos videos con “Comparar” para verlos lado a lado y ver cuánto has mejorado.</p>}
+    {par.length === 2 && <div className="vidgrid">{par.map(v => <div key={v.id}><Reproductor v={v} /><p className="small"><strong>{v.title}</strong> · {fmt(v.created_at)}</p></div>)}</div>}
+    {rows.map(v => <div className="entry" key={v.id}><strong>🎬 {v.title}</strong><p>{fmt(v.created_at)}{v.comment ? ' · ' + v.comment : ''}</p>
+      {ver === v.id && <div className="vidone"><Reproductor v={v} /></div>}
+      <div className="actions"><button className="textbtn" onClick={() => setVer(ver === v.id ? null : v.id)}>{ver === v.id ? 'Cerrar' : '▶ Ver aquí'}</button>{rows.length > 1 && <label className="check small"><input type="checkbox" checked={cmp.includes(v.id)} onChange={() => toggle(v.id)} /> Comparar</label>}</div></div>)}
+  </>;
 }
 
 // ---------- Logros ----------
@@ -274,5 +314,38 @@ export function ServiciosAdmin({ db, notify, onChange }) {
       <label>Descripción (opcional)<input value={f.description} onChange={e => setF({ ...f, description: e.target.value })} /></label>
       <div className="actions"><button className="primary">Agregar servicio</button></div>
     </form>
+  </section>;
+}
+
+// Calendario en el celular: el coach se suscribe una vez y sus clases aparecen solas en el calendario del teléfono.
+export function CalendarioCoach({ db, notify }) {
+  const [token, setToken] = useState(''), [busy, setBusy] = useState(false), [copied, setCopied] = useState(false);
+  const host = typeof window !== 'undefined' ? window.location.host : 'sebas-tennis-coach.vercel.app';
+  const https = token ? `https://${host}/api/calendario?k=${token}` : '';
+  const webcal = token ? `webcal://${host}/api/calendario?k=${token}` : '';
+  async function get(nuevo) {
+    if (nuevo && !window.confirm('¿Cambiar el enlace del calendario?\n\nEl enlace anterior dejará de funcionar y tendrás que volver a agregar el calendario en el celular.')) return;
+    setBusy(true);
+    const r = await db.rpc('coach_calendar_token', { p_new: !!nuevo });
+    setBusy(false);
+    if (r.error) { notify(/coach_calendar_token|PGRST202/.test(r.error.message + r.error.code) ? 'Primero ejecuta el SQL 5-calendario en Supabase.' : 'No se pudo obtener el enlace: ' + r.error.message); return; }
+    setToken(r.data); setCopied(false);
+    if (nuevo) notify('Enlace nuevo creado. Vuelve a agregarlo en el celular.');
+  }
+  async function copy() {
+    try { await navigator.clipboard.writeText(https); setCopied(true); } catch { window.prompt('Copia este enlace:', https); }
+  }
+  return <section className="panel" style={{ marginTop: 24 }}>
+    <h2>📱 Clases en el calendario del celular</h2>
+    <p className="small">Conecta una sola vez y tus clases reservadas aparecen solas en el calendario del teléfono y en su widget de la pantalla de inicio, con aviso 1 hora antes. Las pendientes salen con ⏳.</p>
+    {!token ? <button className="primary" disabled={busy} onClick={() => get(false)}>Conectar mi calendario</button> : <>
+      <div className="actions" style={{ flexWrap: 'wrap', gap: 8 }}>
+        <a className="btn primary" href={webcal}>🍎 Agregar en iPhone</a>
+        <button className="outline" onClick={copy}>{copied ? '✓ Enlace copiado' : '📋 Copiar enlace (Google / Android)'}</button>
+      </div>
+      <p className="small"><strong>iPhone:</strong> abre este panel en el iPhone, toca “Agregar en iPhone” y luego “Suscribirse”. En Ajustes → Calendario → Cuentas → Calendarios suscritos puedes poner que se actualice cada 15 minutos.</p>
+      <p className="small"><strong>Android / Google:</strong> copia el enlace, abre calendar.google.com en la computadora → “Otros calendarios” (+) → “Desde URL” → pégalo → “Agregar calendario”. Google lo actualiza solo cada varias horas.</p>
+      <p className="small">No compartas este enlace: muestra nombres y teléfonos de alumnos. Si se compartió por error, <button className="textbtn" disabled={busy} onClick={() => get(true)}>cambia el enlace</button>.</p>
+    </>}
   </section>;
 }

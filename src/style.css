@@ -254,3 +254,29 @@ code{background:#f3efe3;padding:1px 5px;border-radius:4px;font-size:13px}
 .av-m2{animation:avM2 .32s steps(1) infinite}
 .sd-on{box-shadow:0 0 0 3px rgba(233,185,73,.35)}
 .sd-acts{display:flex;gap:14px;flex-wrap:wrap}
+
+/* Clase fija semanal */
+.fixedbtn{width:100%;margin-top:10px;font-size:.9rem}
+
+/* Mejoras v8 */
+.modalback{position:fixed;inset:0;background:rgba(16,42,82,.45);display:grid;place-items:center;z-index:60;padding:16px}
+.modalbox{width:min(440px,100%);box-shadow:0 18px 50px rgba(0,0,0,.25)}
+.modalbox label{display:grid;gap:6px;margin:10px 0}
+.creditbox{background:#f4f8ff;border:1px solid #d6e2f5;border-radius:10px;padding:12px 14px;margin-top:20px}
+.paidtag{color:#2f7a3a;margin-left:6px}
+.calbtns{float:none;margin:4px 0}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0 20px}
+.kpi{background:#f8f6ef;border:1px solid #e9e3d0;border-radius:10px;padding:14px;display:grid;gap:4px}
+.kpi span{font-size:13px;color:#5d6a80;font-weight:600}
+.kpi strong{font-size:24px;color:#102a52}
+.kpi small{font-size:12px;color:#6b778c}
+.ingrow{grid-template-columns:150px 1fr 90px}
+.starline{color:#c99a2e;letter-spacing:2px}
+.starbtn{font-size:28px;background:none;border:0;color:#d5d9e0;padding:0 2px;cursor:pointer}
+.starbtn.on{color:#c99a2e}
+.vidgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0}
+.vidgrid video,.vidgrid iframe,.vidone video,.vidone iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:8px;background:#000}
+@media (max-width:700px){.kpis{grid-template-columns:1fr 1fr}.ingrow{grid-template-columns:90px 1fr 80px}.vidgrid{grid-template-columns:1fr}}
+.calbtns{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.calbtn,a.calbtn{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border:1px solid #b6c0d0;border-radius:6px;background:#fff!important;color:#14315e!important;font-size:14px;font-weight:600;text-decoration:none!important;cursor:pointer}
+a.inlinelink,button.inlinelink{margin-left:8px;cursor:pointer;display:inline!important;background:none!important;color:#1c4580!important;padding:0!important;min-height:0!important;text-decoration:underline!important;font-weight:600;border:0!important}
